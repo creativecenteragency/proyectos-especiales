@@ -433,7 +433,7 @@
     "backToLibrary": "Informes",
     "libraryTitle": "Informes de gestión",
     "emptyTitle": "Todavía no hay informes",
-    "emptyEditor": "Los informes se cargan desde el asistente conectado (MCP) o desde el importador. Aparecerán acá organizados por mes.",
+    "emptyEditor": "Los informes se cargan desde el asistente conectado (ChatGPT o Claude). Aparecerán acá organizados por mes.",
     "emptyReader": "Cuando se publique el primer informe, lo vas a encontrar acá.",
     "allYears": "Todos",
     "monthStrip": "Informes del año {{year}} por mes",
@@ -499,6 +499,13 @@
       "confirmDelete": "¿Eliminar de verdad?",
       "inUse": "Está en un informe publicado: no se puede borrar.",
       "deleteFailed": "No se pudo eliminar. Probá de nuevo."
+    },
+    "lightbox": {
+      "open": "Ampliar imagen",
+      "close": "Cerrar",
+      "prev": "Imagen anterior",
+      "next": "Imagen siguiente",
+      "title": "Imagen ampliada"
     }
   },
   "oauth": {

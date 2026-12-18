@@ -433,7 +433,7 @@
     "backToLibrary": "Relatórios",
     "libraryTitle": "Relatórios de gestão",
     "emptyTitle": "Ainda não há relatórios",
-    "emptyEditor": "Os relatórios são carregados pelo assistente conectado (MCP) ou pelo importador. Aparecerão aqui organizados por mês.",
+    "emptyEditor": "Os relatórios são carregados pelo assistente conectado (ChatGPT ou Claude). Aparecerão aqui organizados por mês.",
     "emptyReader": "Quando o primeiro relatório for publicado, você o encontrará aqui.",
     "allYears": "Todos",
     "monthStrip": "Relatórios de {{year}} por mês",
@@ -499,6 +499,13 @@
       "confirmDelete": "Excluir mesmo?",
       "inUse": "Está em um relatório publicado: não pode ser excluído.",
       "deleteFailed": "Não foi possível excluir. Tente de novo."
+    },
+    "lightbox": {
+      "open": "Ampliar imagem",
+      "close": "Fechar",
+      "prev": "Imagem anterior",
+      "next": "Próxima imagem",
+      "title": "Imagem ampliada"
     }
   },
   "oauth": {

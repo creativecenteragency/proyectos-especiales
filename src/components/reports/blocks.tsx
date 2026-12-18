@@ -115,6 +115,86 @@ export function StatePill({ state }: { state: string }) {
   )
 }
 
+// ---------- ampliar imágenes ----------
+
+interface ZoomItem {
+  src: string
+  alt: string
+  caption: string
+}
+
+function Lightbox({ items, index, onIndex, onClose }: { items: ZoomItem[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
+  const { t } = useTranslation()
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const item = items[index]
+  const many = items.length > 1
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null
+    closeRef.current?.focus()
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = overflow
+      previous?.focus?.()
+    }
+  }, [])
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose()
+      else if (many && e.key === 'ArrowRight') onIndex((index + 1) % items.length)
+      else if (many && e.key === 'ArrowLeft') onIndex((index - 1 + items.length) % items.length)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [index, items.length, many, onClose, onIndex])
+
+  if (!item) return null
+  const nav = 'absolute top-1/2 -translate-y-1/2 h-11 w-11 rounded-full bg-white/10 hover:bg-white/25 text-white text-2xl flex items-center justify-center'
+  return (
+    <div role="dialog" aria-modal="true" aria-label={item.alt || t('informes.lightbox.title')} className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4" onClick={onClose}>
+      <button ref={closeRef} type="button" onClick={onClose} aria-label={t('informes.lightbox.close')} className="absolute top-4 right-4 h-11 w-11 rounded-full bg-white/10 hover:bg-white/25 text-white text-xl flex items-center justify-center">
+        ✕
+      </button>
+      {many && (
+        <>
+          <button type="button" aria-label={t('informes.lightbox.prev')} className={`${nav} left-3`} onClick={(e) => { e.stopPropagation(); onIndex((index - 1 + items.length) % items.length) }}>
+            ‹
+          </button>
+          <button type="button" aria-label={t('informes.lightbox.next')} className={`${nav} right-3`} onClick={(e) => { e.stopPropagation(); onIndex((index + 1) % items.length) }}>
+            ›
+          </button>
+        </>
+      )}
+      <figure className="max-w-[96vw] max-h-full flex flex-col items-center" onClick={(e) => e.stopPropagation()}>
+        <img src={item.src} alt={item.alt} className="max-w-[96vw] max-h-[82vh] object-contain rounded-lg" />
+        {(item.caption || many) && (
+          <figcaption className="mt-3 text-sm text-white/80 text-center max-w-2xl">
+            {item.caption}
+            {many && <span className="block text-xs text-white/50 mt-1">{index + 1} / {items.length}</span>}
+          </figcaption>
+        )}
+      </figure>
+    </div>
+  )
+}
+
+// Imagen que se amplía al hacer clic (o con Enter). Si recibe `group`, se puede pasar de una a otra.
+function ZoomImage({ items, index, className }: { items: ZoomItem[]; index: number; className: string }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState<number | null>(null)
+  const item = items[index]
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(index)} aria-label={t('informes.lightbox.open')} className="block w-full cursor-zoom-in rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange">
+        <img src={item.src} alt={item.alt} loading="lazy" className={className} />
+      </button>
+      {open !== null && <Lightbox items={items} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
+    </>
+  )
+}
+
 function Compare({ before, after, labels }: { before: string | null; after: string | null; labels: [string, string] }) {
   const { t } = useTranslation()
   const [pos, setPos] = useState(50)
@@ -278,7 +358,11 @@ export function BlockView({ node, ctx }: { node: BlockNode; ctx: BlockCtx }): Re
       const alt = (lang === 'pt' ? asset?.alt_pt || asset?.alt_es : asset?.alt_es) || str(text.alt) || str(text.caption)
       return (
         <figure>
-          {url ? <img src={url} alt={alt} loading="lazy" className="w-full rounded-xl border border-brand-line" /> : <Placeholder label={str(text.caption)} className="aspect-video" />}
+          {url ? (
+            <ZoomImage items={[{ src: url, alt, caption: str(text.caption) }]} index={0} className="w-full rounded-xl border border-brand-line" />
+          ) : (
+            <Placeholder label={str(text.caption)} className="aspect-video" />
+          )}
           {url && <Caption text={str(text.caption)} />}
         </figure>
       )
@@ -286,15 +370,22 @@ export function BlockView({ node, ctx }: { node: BlockNode; ctx: BlockCtx }): Re
 
     case 'gallery': {
       const items = arr(data.items)
+      const resolved = items.map((it) => ({ url: mediaOf(it, ctx).url, caption: pair(it.caption, lang) }))
+      // Solo las fotos con archivo se pueden ampliar y recorrer.
+      const zoomItems: ZoomItem[] = resolved.filter((r) => r.url).map((r) => ({ src: r.url as string, alt: r.caption, caption: r.caption }))
+      let zoomIndex = -1
       return (
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          {items.map((it, i) => {
-            const { url } = mediaOf(it, ctx)
-            const cap = pair(it.caption, lang)
+          {resolved.map((r, i) => {
+            if (r.url) zoomIndex++
             return (
               <figure key={i}>
-                {url ? <img src={url} alt={cap} loading="lazy" className="w-full aspect-square object-cover rounded-lg border border-brand-line" /> : <Placeholder label={cap} className="aspect-square" />}
-                {url && <Caption text={cap} />}
+                {r.url ? (
+                  <ZoomImage items={zoomItems} index={zoomIndex} className="w-full aspect-square object-cover rounded-lg border border-brand-line" />
+                ) : (
+                  <Placeholder label={r.caption} className="aspect-square" />
+                )}
+                {r.url && <Caption text={r.caption} />}
               </figure>
             )
           })}

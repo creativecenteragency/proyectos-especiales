@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import BrandMark from '../components/BrandMark'
@@ -196,19 +196,10 @@ export default function ReportReader() {
       {/* Índice */}
       {sections.length > 1 && (
         <nav className="sticky top-12 z-20 bg-brand-cream/95 backdrop-blur border-b border-brand-line" aria-label={t('informes.index')}>
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {sections.map((n) => (
-              <button
-                key={n.block.key}
-                type="button"
-                onClick={() => goTo(n.block.key)}
-                className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border border-brand-line bg-white hover:border-brand-orange hover:text-brand-orange transition-colors"
-              >
-                <span className="text-brand-gray mr-1.5">{String(sectionNumber[n.block.key]).padStart(2, '0')}</span>
-                {str(pick(n.block.content, lang).title)}
-              </button>
-            ))}
-          </div>
+          <SectionPills
+            items={sections.map((n) => ({ key: n.block.key, number: String(sectionNumber[n.block.key]).padStart(2, '0'), title: str(pick(n.block.content, lang).title) }))}
+            onGo={goTo}
+          />
         </nav>
       )}
 
@@ -267,4 +258,60 @@ export default function ReportReader() {
 
 function listPublishedAt(list: ReturnType<typeof useReportList>['data'], id: string): string | null {
   return list?.find((it) => it.id === id)?.published_at ?? null
+}
+
+// Índice de secciones: en pantallas angostas se desliza de costado y lo avisa con un degradé y flechas en los bordes;
+// en pantallas anchas se acomoda en varias filas para que se vea completo.
+function SectionPills({ items, onGo }: { items: { key: string; number: string; title: string }[]; onGo: (key: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState({ left: false, right: false })
+
+  const measure = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    setEdges({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 })
+  }, [])
+
+  useEffect(() => {
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [measure, items.length])
+
+  function slide(dir: 1 | -1) {
+    ref.current?.scrollBy({ left: dir * Math.max(160, (ref.current?.clientWidth ?? 300) * 0.7), behavior: 'smooth' })
+  }
+
+  const arrow = 'absolute top-0 bottom-0 w-9 flex items-center text-brand-carbon text-lg sm:hidden'
+  return (
+    <div className="max-w-5xl mx-auto relative">
+      {edges.left && (
+        <button type="button" onClick={() => slide(-1)} aria-hidden tabIndex={-1} className={`${arrow} left-0 pl-2 justify-start bg-gradient-to-r from-brand-cream via-brand-cream/90 to-transparent`}>
+          ‹
+        </button>
+      )}
+      <div
+        ref={ref}
+        onScroll={measure}
+        className="px-4 sm:px-6 py-2.5 flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {items.map((it) => (
+          <button
+            key={it.key}
+            type="button"
+            onClick={() => onGo(it.key)}
+            className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border border-brand-line bg-white hover:border-brand-orange hover:text-brand-orange transition-colors"
+          >
+            <span className="text-brand-gray mr-1.5">{it.number}</span>
+            {it.title}
+          </button>
+        ))}
+      </div>
+      {edges.right && (
+        <button type="button" onClick={() => slide(1)} aria-hidden tabIndex={-1} className={`${arrow} right-0 pr-2 justify-end bg-gradient-to-l from-brand-cream via-brand-cream/90 to-transparent`}>
+          ›
+        </button>
+      )}
+    </div>
+  )
 }
