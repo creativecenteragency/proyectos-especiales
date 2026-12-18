@@ -13,6 +13,7 @@ import ProjectProposal from './pages/ProjectProposal'
 import ReportsLibrary from './pages/ReportsLibrary'
 import ReportReader from './pages/ReportReader'
 import OAuthConsent from './pages/OAuthConsent'
+import SharedReport from './pages/SharedReport'
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
@@ -57,6 +58,8 @@ export default function App() {
         }
       />
       <Route path="/oauth/consent" element={<OAuthConsent />} />
+      <Route path="/compartido/:token" element={<SharedReport />} />
+      <Route path="/compartido/:token/:reportSlug" element={<SharedReport />} />
       <Route
         path="/proyecto/:slug/informes"
         element={
