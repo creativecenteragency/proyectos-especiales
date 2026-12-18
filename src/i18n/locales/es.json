@@ -45,7 +45,7 @@
     "projectMembers": "Miembros del proyecto",
     "brandInAction": "Marca en Acción",
     "originalProposal": "Propuesta original",
-    "printableReport": "Informe imprimible →",
+    "printableReport": "Informe de presupuesto →",
     "stats": {
       "totalBudget": "Presupuesto total",
       "planned": "Proyectado (por pagar)",
@@ -181,7 +181,8 @@
         "amount": "Cada línea de costo necesita un monto válido.",
         "rate": "Falta la cotización en una línea que está en otra moneda que el proyecto."
       }
-    }
+    },
+    "managementReports": "Informes de gestión"
   },
   "projectsList": {
     "settings": "Ajustes",
@@ -426,5 +427,91 @@
     "sendLink": "Enviar link",
     "sending": "Enviando…",
     "backToSignIn": "Volver a ingresar"
+  },
+  "informes": {
+    "backToProject": "← Volver al proyecto",
+    "backToLibrary": "Informes",
+    "libraryTitle": "Informes de gestión",
+    "emptyTitle": "Todavía no hay informes",
+    "emptyEditor": "Los informes se cargan desde el asistente conectado (MCP) o desde el importador. Aparecerán acá organizados por mes.",
+    "emptyReader": "Cuando se publique el primer informe, lo vas a encontrar acá.",
+    "allYears": "Todos",
+    "monthStrip": "Informes del año {{year}} por mes",
+    "reportsCount_one": "{{count}} informe",
+    "reportsCount_other": "{{count}} informes",
+    "noDate": "Sin fecha",
+    "untitled": "Sin título",
+    "publishedOn": "Publicado el {{date}}",
+    "notPublished": "Sin publicar",
+    "demoBadge": "Demo",
+    "demoBanner": "Informe de demostración: todo el contenido es de ejemplo y se va a reemplazar.",
+    "demoMaterial": "Material de demostración",
+    "draftBanner": "Estás viendo el borrador. El cliente no lo ve hasta que se publique.",
+    "viewDraft": "Ver el borrador",
+    "viewPublished": "Ver la versión publicada",
+    "notFound": "No encontramos este informe.",
+    "noContent": "Este informe todavía no tiene contenido.",
+    "coverKicker": "Informe de gestión",
+    "executiveSummary": "Resumen ejecutivo",
+    "index": "Índice del informe",
+    "expandAll": "Abrir todo",
+    "collapseAll": "Cerrar todo",
+    "previousReport": "Informe anterior",
+    "nextReport": "Informe siguiente",
+    "before": "Antes",
+    "after": "Después",
+    "compareSlider": "Deslizar para comparar antes y después",
+    "video": "Video",
+    "pdfDefault": "Documento PDF",
+    "openPdf": "Abrir PDF",
+    "openLink": "Abrir enlace",
+    "unknownBlock": "Contenido no disponible en esta versión ({{type}}).",
+    "status": {
+      "borrador": "Borrador",
+      "en_revision": "En revisión",
+      "publicado": "Publicado",
+      "archivado": "Archivado"
+    },
+    "state": {
+      "planificado": "Planificado",
+      "en_ejecucion": "En ejecución",
+      "finalizado": "Finalizado",
+      "pausado": "Pausado"
+    },
+    "emptyCode": "Bloque de código sin contenido.",
+    "codeBlockTitle": "Contenido interactivo ({{key}})",
+    "assets": {
+      "title": "Archivos del proyecto",
+      "help": "Fotos, PDF y videos privados: solo los ve quien tiene acceso al proyecto, y los lectores externos únicamente los que se usan en un informe publicado.",
+      "drop": "Arrastrá archivos acá, pegá una captura (Ctrl+V) o elegí varios a la vez.",
+      "choose": "Elegir archivos",
+      "limits": "Imágenes JPG, PNG, WebP, GIF o AVIF (se reducen a 2400 px), PDF y videos MP4 o WebM de hasta 50 MB. Para videos más largos, usá un enlace.",
+      "pasted": "Imagen pegada",
+      "tooBig": "Pesa más de 50 MB: subilo a YouTube o Drive y agregá el enlace.",
+      "unsupported": "Formato no admitido.",
+      "invalidLink": "Ese enlace no es válido.",
+      "linkPlaceholder": "Enlace de YouTube, Vimeo, Drive o Instagram",
+      "addLink": "Agregar enlace",
+      "empty": "Todavía no hay archivos.",
+      "copyId": "Copiar ID",
+      "copied": "Copiado",
+      "altText": "Texto alternativo",
+      "confirmDelete": "¿Eliminar de verdad?",
+      "inUse": "Está en un informe publicado: no se puede borrar.",
+      "deleteFailed": "No se pudo eliminar. Probá de nuevo."
+    }
+  },
+  "oauth": {
+    "title": "Autorizar acceso a los informes",
+    "loadingRequest": "Cargando el pedido…",
+    "missing": "Falta el identificador del pedido de acceso.",
+    "readError": "No se pudo leer el pedido de acceso.",
+    "failed": "No se pudo completar.",
+    "anApp": "Una aplicación",
+    "wants": "{{client}} quiere acceder a Proyectos Especiales como {{email}}.",
+    "scope": "Podrá leer y preparar borradores de informes de los proyectos a los que ya tenés acceso, con tus mismos permisos. No puede publicar: eso se hace siempre desde la web. Podés revocar el acceso cuando quieras.",
+    "cancel": "Cancelar",
+    "authorize": "Autorizar",
+    "wait": "Un momento…"
   }
 }

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/AuthContext'
 import BrandMark from '../components/BrandMark'
@@ -8,6 +8,7 @@ import LanguageSwitcher from '../components/LanguageSwitcher'
 export default function Login() {
   const { t } = useTranslation()
   const { session, signIn, resetPassword } = useAuth()
+  const location = useLocation()
   const [mode, setMode] = useState<'signin' | 'forgot'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -40,7 +41,10 @@ export default function Login() {
     setResetSent(false)
   }
 
-  if (session) return <Navigate to="/" replace />
+  // Vuelve a la página que se pidió antes de iniciar sesión (solo rutas internas).
+  const from = (location.state as { from?: unknown } | null)?.from
+  const backTo = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/'
+  if (session) return <Navigate to={backTo} replace />
 
   if (mode === 'forgot') {
     return (

@@ -45,7 +45,7 @@
     "projectMembers": "Membros do projeto",
     "brandInAction": "Marca em Ação",
     "originalProposal": "Proposta original",
-    "printableReport": "Relatório para impressão →",
+    "printableReport": "Relatório de orçamento →",
     "stats": {
       "totalBudget": "Orçamento total",
       "planned": "Projetado (a pagar)",
@@ -181,7 +181,8 @@
         "amount": "Cada linha de custo precisa de um valor válido.",
         "rate": "Falta a cotação em uma linha que está em outra moeda que a do projeto."
       }
-    }
+    },
+    "managementReports": "Relatórios de gestão"
   },
   "projectsList": {
     "settings": "Configurações",
@@ -426,5 +427,91 @@
     "sendLink": "Enviar link",
     "sending": "Enviando…",
     "backToSignIn": "Voltar para o login"
+  },
+  "informes": {
+    "backToProject": "← Voltar ao projeto",
+    "backToLibrary": "Relatórios",
+    "libraryTitle": "Relatórios de gestão",
+    "emptyTitle": "Ainda não há relatórios",
+    "emptyEditor": "Os relatórios são carregados pelo assistente conectado (MCP) ou pelo importador. Aparecerão aqui organizados por mês.",
+    "emptyReader": "Quando o primeiro relatório for publicado, você o encontrará aqui.",
+    "allYears": "Todos",
+    "monthStrip": "Relatórios de {{year}} por mês",
+    "reportsCount_one": "{{count}} relatório",
+    "reportsCount_other": "{{count}} relatórios",
+    "noDate": "Sem data",
+    "untitled": "Sem título",
+    "publishedOn": "Publicado em {{date}}",
+    "notPublished": "Não publicado",
+    "demoBadge": "Demo",
+    "demoBanner": "Relatório de demonstração: todo o conteúdo é de exemplo e será substituído.",
+    "demoMaterial": "Material de demonstração",
+    "draftBanner": "Você está vendo o rascunho. O cliente não o vê até ser publicado.",
+    "viewDraft": "Ver o rascunho",
+    "viewPublished": "Ver a versão publicada",
+    "notFound": "Não encontramos este relatório.",
+    "noContent": "Este relatório ainda não tem conteúdo.",
+    "coverKicker": "Relatório de gestão",
+    "executiveSummary": "Resumo executivo",
+    "index": "Índice do relatório",
+    "expandAll": "Abrir tudo",
+    "collapseAll": "Fechar tudo",
+    "previousReport": "Relatório anterior",
+    "nextReport": "Próximo relatório",
+    "before": "Antes",
+    "after": "Depois",
+    "compareSlider": "Deslize para comparar antes e depois",
+    "video": "Vídeo",
+    "pdfDefault": "Documento PDF",
+    "openPdf": "Abrir PDF",
+    "openLink": "Abrir link",
+    "unknownBlock": "Conteúdo indisponível nesta versão ({{type}}).",
+    "status": {
+      "borrador": "Rascunho",
+      "en_revision": "Em revisão",
+      "publicado": "Publicado",
+      "archivado": "Arquivado"
+    },
+    "state": {
+      "planificado": "Planejado",
+      "en_ejecucion": "Em execução",
+      "finalizado": "Finalizado",
+      "pausado": "Pausado"
+    },
+    "emptyCode": "Bloco de código sem conteúdo.",
+    "codeBlockTitle": "Conteúdo interativo ({{key}})",
+    "assets": {
+      "title": "Arquivos do projeto",
+      "help": "Fotos, PDFs e vídeos privados: só quem tem acesso ao projeto os vê, e os leitores externos apenas os usados em um relatório publicado.",
+      "drop": "Arraste arquivos aqui, cole uma captura (Ctrl+V) ou escolha vários de uma vez.",
+      "choose": "Escolher arquivos",
+      "limits": "Imagens JPG, PNG, WebP, GIF ou AVIF (reduzidas a 2400 px), PDFs e vídeos MP4 ou WebM de até 50 MB. Para vídeos mais longos, use um link.",
+      "pasted": "Imagem colada",
+      "tooBig": "Pesa mais de 50 MB: suba no YouTube ou Drive e adicione o link.",
+      "unsupported": "Formato não suportado.",
+      "invalidLink": "Esse link não é válido.",
+      "linkPlaceholder": "Link do YouTube, Vimeo, Drive ou Instagram",
+      "addLink": "Adicionar link",
+      "empty": "Ainda não há arquivos.",
+      "copyId": "Copiar ID",
+      "copied": "Copiado",
+      "altText": "Texto alternativo",
+      "confirmDelete": "Excluir mesmo?",
+      "inUse": "Está em um relatório publicado: não pode ser excluído.",
+      "deleteFailed": "Não foi possível excluir. Tente de novo."
+    }
+  },
+  "oauth": {
+    "title": "Autorizar acesso aos relatórios",
+    "loadingRequest": "Carregando o pedido…",
+    "missing": "Falta o identificador do pedido de acesso.",
+    "readError": "Não foi possível ler o pedido de acesso.",
+    "failed": "Não foi possível concluir.",
+    "anApp": "Um aplicativo",
+    "wants": "{{client}} quer acessar Projetos Especiais como {{email}}.",
+    "scope": "Poderá ler e preparar rascunhos de relatórios dos projetos aos quais você já tem acesso, com as mesmas permissões que você. Não pode publicar: isso é sempre feito pela web. Você pode revogar o acesso quando quiser.",
+    "cancel": "Cancelar",
+    "authorize": "Autorizar",
+    "wait": "Um momento…"
   }
 }

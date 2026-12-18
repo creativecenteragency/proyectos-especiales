@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from './context/AuthContext'
 import Login from './pages/Login'
@@ -10,15 +10,20 @@ import ReportPrint from './pages/ReportPrint'
 import MarcaEnAccion from './pages/MarcaEnAccion'
 import Conexiones from './pages/Conexiones'
 import ProjectProposal from './pages/ProjectProposal'
+import ReportsLibrary from './pages/ReportsLibrary'
+import ReportReader from './pages/ReportReader'
+import OAuthConsent from './pages/OAuthConsent'
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
   const { session, loading, passwordRecovery } = useAuth()
+  const location = useLocation()
 
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center text-brand-gray">{t('common.loading')}</div>
   }
-  if (!session) return <Navigate to="/login" replace />
+  // Se recuerda la página pedida para volver a ella después de iniciar sesión (enlaces directos a informes).
+  if (!session) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}${location.hash}` }} />
   if (passwordRecovery) return <SetPassword />
   return <>{children}</>
 }
@@ -48,6 +53,23 @@ export default function App() {
         element={
           <RequireAuth>
             <ReportPrint />
+          </RequireAuth>
+        }
+      />
+      <Route path="/oauth/consent" element={<OAuthConsent />} />
+      <Route
+        path="/proyecto/:slug/informes"
+        element={
+          <RequireAuth>
+            <ReportsLibrary />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/proyecto/:slug/informes/:reportSlug"
+        element={
+          <RequireAuth>
+            <ReportReader />
           </RequireAuth>
         }
       />
