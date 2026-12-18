@@ -299,6 +299,50 @@ function CodeFrame({ content, ctx, blockKey }: { content: BlockContent; ctx: Blo
   )
 }
 
+// ---------- video embebido ----------
+
+// El reproductor de Drive no baja de 320 px de ancho: en un marco más angosto se centra en esos 320 y se corta
+// (franja negra a un lado y video y controles recortados del otro). Por eso el iframe nunca se dibuja con menos;
+// si el marco es más chico, se reduce entero a escala.
+const DRIVE_MIN_WIDTH = 320
+
+function EmbeddedVideo({ src, title, vertical, className }: { src: string; title: string; vertical: boolean; className: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  const minWidth = src.startsWith('https://drive.google.com/') ? DRIVE_MIN_WIDTH : 0
+
+  useEffect(() => {
+    const el = box.current
+    if (!el || !minWidth) return
+    const measure = () => setWidth(el.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [minWidth])
+
+  const scaled = minWidth > 0 && width > 0 && width < minWidth
+  return (
+    <div ref={box} className={`relative overflow-hidden rounded-xl border border-brand-line bg-black ${className}`}>
+      <iframe
+        src={src}
+        title={title}
+        className="absolute top-0 left-0 border-0 origin-top-left"
+        style={
+          scaled
+            ? { width: minWidth, height: vertical ? (minWidth * 16) / 9 : (minWidth * 9) / 16, transform: `scale(${width / minWidth})` }
+            : { width: '100%', height: '100%' }
+        }
+        allow="encrypted-media; picture-in-picture; fullscreen"
+        allowFullScreen
+        loading="lazy"
+        referrerPolicy="strict-origin-when-cross-origin"
+        sandbox="allow-scripts allow-same-origin allow-presentation"
+      />
+    </div>
+  )
+}
+
 // ---------- bloque ----------
 
 export function BlockView({ node, ctx }: { node: BlockNode; ctx: BlockCtx }): ReactNode {
@@ -409,26 +453,20 @@ export function BlockView({ node, ctx }: { node: BlockNode; ctx: BlockCtx }): Re
       const asset = ctx.assets[str(data.asset_id)]
       const external = str(data.url)
       const src = external ? embedSrc(external) : null
-      const frame = vertical ? 'aspect-[9/16] max-w-[280px]' : 'aspect-video'
+      // Los verticales van centrados en su columna y hasta 340 px de ancho.
+      const frame = vertical ? 'aspect-[9/16] w-full max-w-[340px] mx-auto' : 'aspect-video w-full'
       return (
         <figure>
           {src ? (
-            <iframe
-              src={src}
-              title={str(text.caption) || t('informes.video')}
-              className={`w-full ${frame} rounded-xl border border-brand-line bg-black`}
-              allow="encrypted-media; picture-in-picture; fullscreen"
-              allowFullScreen
-              loading="lazy"
-              referrerPolicy="strict-origin-when-cross-origin"
-              sandbox="allow-scripts allow-same-origin allow-presentation"
-            />
+            <EmbeddedVideo src={src} title={str(text.caption) || t('informes.video')} vertical={vertical} className={frame} />
           ) : asset?.url ? (
-            <video src={asset.url} controls preload="metadata" className={`w-full ${frame} rounded-xl border border-brand-line bg-black`} />
+            <video src={asset.url} controls playsInline preload="metadata" className={`${frame} rounded-xl border border-brand-line bg-black`} />
           ) : (
             <Placeholder label={str(text.caption) || t('informes.video')} className={frame} />
           )}
-          <Caption text={str(text.caption)} />
+          <div className={vertical ? 'max-w-[340px] mx-auto' : ''}>
+            <Caption text={str(text.caption)} />
+          </div>
         </figure>
       )
     }

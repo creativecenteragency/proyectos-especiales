@@ -21,22 +21,43 @@ function detectInitialLanguage(): SupportedLang {
   } catch {
     // localStorage puede no estar disponible (modo privado, etc.) — seguimos con el navegador.
   }
-  const browserLang = typeof navigator !== 'undefined' ? navigator.language : 'es'
-  return browserLang.toLowerCase().startsWith('pt') ? 'pt-BR' : 'es'
+  return browserLanguage()
 }
+
+// Recorre los idiomas del navegador en orden de preferencia y toma el primero que la app tiene:
+// ["en-US", "pt-BR"] → portugués. Si no hay ni español ni portugués, español.
+function browserLanguage(): SupportedLang {
+  if (typeof navigator === 'undefined') return 'es'
+  const preferred = navigator.languages?.length ? navigator.languages : [navigator.language]
+  for (const tag of preferred) {
+    const base = (tag ?? '').toLowerCase().split('-')[0]
+    if (base === 'pt') return 'pt-BR'
+    if (base === 'es') return 'es'
+  }
+  return 'es'
+}
+
+const initialLanguage = detectInitialLanguage()
+
+// El <html lang> tiene que decir el idioma que se muestra: si no, el traductor del navegador se confunde.
+function setDocumentLanguage(lng: string) {
+  if (typeof document !== 'undefined') document.documentElement.lang = lng === 'pt-BR' ? 'pt-BR' : 'es'
+}
+setDocumentLanguage(initialLanguage)
 
 i18n.use(initReactI18next).init({
   resources: {
     es: { translation: es },
     'pt-BR': { translation: ptBR },
   },
-  lng: detectInitialLanguage(),
+  lng: initialLanguage,
   fallbackLng: 'es',
   supportedLngs: ['es', 'pt-BR'],
   interpolation: { escapeValue: false },
 })
 
 i18n.on('languageChanged', (lng) => {
+  setDocumentLanguage(lng)
   try {
     localStorage.setItem(STORAGE_KEY, lng === 'pt-BR' ? 'pt-BR' : 'es')
   } catch {
