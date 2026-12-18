@@ -167,12 +167,14 @@ export function useReportsProject(slug: string | undefined) {
       if (error) throw error
       const { data: member } = await supabase
         .from('project_members')
-        .select('role')
+        .select('role, can_publish')
         .eq('project_id', project.id)
         .eq('user_id', userId!)
         .maybeSingle()
       const role: ReportsRole = profile?.is_master ? 'owner' : member?.role === 'team' ? 'team' : 'auditor'
-      return { project: project as Project & { clients: Client | null }, role }
+      // Publicar: el Owner siempre; el Equipo solo si tiene el permiso (la base lo vuelve a verificar).
+      const canPublish = role === 'owner' || (role === 'team' && !!member?.can_publish)
+      return { project: project as Project & { clients: Client | null }, role, canPublish }
     },
   })
 }
@@ -302,6 +304,24 @@ export function useReport(projectId: string | undefined, reportSlug: string | un
       return { id: version.report_id, status: 'publicado', draft: null, published: version.snapshot as ReportSnapshot }
     },
   })
+}
+
+// ¿El borrador muestra algo distinto de lo publicado? Compara contenido, sin depender del orden de las claves.
+export function differsFromPublished(draft: ReportSnapshot, published: ReportSnapshot): boolean {
+  const canon = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(canon)
+    if (!v || typeof v !== 'object') return v ?? null
+    return Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, canon(x)]))
+  }
+  const norm = (s: ReportSnapshot) => {
+    const meta: Record<string, unknown> = { ...s.meta }
+    delete meta.draft_version
+    const blocks = [...s.blocks]
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((b) => ({ key: b.key, parent_key: b.parent_key, slot: b.slot, sort_order: b.sort_order, type: b.type, content: b.content }))
+    return JSON.stringify(canon({ meta, blocks }))
+  }
+  return norm(draft) !== norm(published)
 }
 
 function collectAssetIds(snapshot: ReportSnapshot): string[] {

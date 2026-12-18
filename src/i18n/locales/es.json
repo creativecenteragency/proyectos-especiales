@@ -535,6 +535,20 @@
       "invalidTitle": "Este enlace no está disponible",
       "invalidBody": "El enlace puede haber sido revocado, o el informe todavía no está publicado. Pedile uno nuevo a quien te lo envió.",
       "errorBody": "No pudimos cargar el informe ahora. Probá de nuevo en unos minutos."
+    },
+    "publish": {
+      "stateHidden": "Borrador: el cliente no lo ve.",
+      "statePending": "Hay cambios sin publicar: el cliente ve la versión anterior.",
+      "stateLive": "Publicado: el cliente lo ve.",
+      "publish": "Publicar",
+      "publishChanges": "Publicar cambios",
+      "unpublish": "Despublicar",
+      "publishQuestion": "Lo van a ver el cliente y quien tenga un enlace compartido.",
+      "publishConfirm": "Sí, publicar",
+      "unpublishQuestion": "El cliente y los enlaces compartidos dejan de verlo.",
+      "unpublishConfirm": "Sí, despublicar",
+      "cancel": "Cancelar",
+      "error": "No se pudo completar. Recargá la página y probá de nuevo."
     }
   },
   "oauth": {

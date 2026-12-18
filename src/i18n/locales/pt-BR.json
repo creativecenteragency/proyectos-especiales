@@ -535,6 +535,20 @@
       "invalidTitle": "Este link não está disponível",
       "invalidBody": "O link pode ter sido revogado, ou o relatório ainda não foi publicado. Peça um novo a quem o enviou.",
       "errorBody": "Não conseguimos carregar o relatório agora. Tente novamente em alguns minutos."
+    },
+    "publish": {
+      "stateHidden": "Rascunho: o cliente não vê.",
+      "statePending": "Há alterações não publicadas: o cliente vê a versão anterior.",
+      "stateLive": "Publicado: o cliente pode ver.",
+      "publish": "Publicar",
+      "publishChanges": "Publicar alterações",
+      "unpublish": "Despublicar",
+      "publishQuestion": "O cliente e quem tiver um link compartilhado poderão vê-lo.",
+      "publishConfirm": "Sim, publicar",
+      "unpublishQuestion": "O cliente e os links compartilhados deixam de vê-lo.",
+      "unpublishConfirm": "Sim, despublicar",
+      "cancel": "Cancelar",
+      "error": "Não foi possível concluir. Recarregue a página e tente novamente."
     }
   },
   "oauth": {
