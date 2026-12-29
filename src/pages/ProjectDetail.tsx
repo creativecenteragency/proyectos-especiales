@@ -10,6 +10,8 @@ import { localized, translateToPt, translateBatchToPt } from '../lib/translate'
 import BrandMark from '../components/BrandMark'
 import ClientLogoEditor from '../components/ClientLogoEditor'
 import ProjectMembersPanel from '../components/ProjectMembersPanel'
+import ProjectHub from '../components/ProjectHub'
+import ProjectLogos from '../components/ProjectLogos'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import CostLinesEditor, { type CostDraft } from '../components/CostLinesEditor'
 import Dropdown, { DropdownItem, DropdownLink } from '../components/Dropdown'
@@ -63,7 +65,8 @@ type CostUpsert = {
 }
 type CostOps = { upserts: CostUpsert[]; deleteIds: string[] }
 
-export default function ProjectDetail() {
+// view: 'inicio' muestra los accesos del proyecto; 'inversion', los ejes y el tablero por mes.
+export default function ProjectDetail({ view = 'inicio' }: { view?: 'inicio' | 'inversion' }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.resolvedLanguage ?? 'es'
   const { slug } = useParams<{ slug: string }>()
@@ -598,7 +601,11 @@ export default function ProjectDetail() {
       <header className="bg-brand-carbon text-white">
         <div className="max-w-6xl mx-auto px-6 py-8">
           <div className="flex items-center justify-between">
-            <Link to="/" className="text-xs text-white/60 hover:text-white">{t('projectDetail.backToProjects')}</Link>
+            {view === 'inicio' ? (
+              <Link to="/" className="text-xs text-white/60 hover:text-white">{t('projectDetail.backToProjects')}</Link>
+            ) : (
+              <Link to={`/proyecto/${project.slug}`} className="text-xs text-white/60 hover:text-white">{t('projectDetail.backToProject')}</Link>
+            )}
             <div className="flex items-center gap-4">
               <LanguageSwitcher className="border-white/20 text-white/80" />
               {(isMaster || canEdit) && (
@@ -617,25 +624,36 @@ export default function ProjectDetail() {
                   )}
                 </Dropdown>
               )}
-              <Link to={`/proyecto/${project.slug}/informes`} className="text-xs text-white/60 hover:text-white">
-                {t('projectDetail.managementReports')}
-              </Link>
-              <Link to={`/proyecto/${project.slug}/propuesta`} className="text-xs text-white/60 hover:text-white">
-                {t('projectDetail.originalProposal')}
-              </Link>
-              <Link to={`/proyecto/${project.slug}/informe`} className="text-xs text-white/60 hover:text-white">
-                {t('projectDetail.printableReport')}
-              </Link>
+              {view === 'inversion' && (
+                <>
+                  <Link to={`/proyecto/${project.slug}/informes`} className="text-xs text-white/60 hover:text-white">
+                    {t('projectDetail.managementReports')}
+                  </Link>
+                  <Link to={`/proyecto/${project.slug}/propuesta`} className="text-xs text-white/60 hover:text-white">
+                    {t('projectDetail.originalProposal')}
+                  </Link>
+                  <Link to={`/proyecto/${project.slug}/informe`} className="text-xs text-white/60 hover:text-white">
+                    {t('projectDetail.printableReport')}
+                  </Link>
+                </>
+              )}
             </div>
           </div>
+          {view === 'inicio' && (
+            <ProjectLogos clientName={project.clients?.name} clientLogo={project.clients?.logo_url_negative || project.clients?.logo_url} />
+          )}
           <div className="flex items-center gap-3 mt-4 mb-1">
-            <BrandMark variant="negative" className="h-6 w-6" />
-            {(project.clients?.logo_url_negative || project.clients?.logo_url) && (
-              <img
-                src={project.clients.logo_url_negative || project.clients.logo_url || ''}
-                alt={project.clients.name ?? ''}
-                className="h-6 max-w-[120px] object-contain"
-              />
+            {view === 'inversion' && (
+              <>
+                <BrandMark variant="negative" className="h-6 w-6" />
+                {(project.clients?.logo_url_negative || project.clients?.logo_url) && (
+                  <img
+                    src={project.clients.logo_url_negative || project.clients.logo_url || ''}
+                    alt={project.clients.name ?? ''}
+                    className="h-6 max-w-[120px] object-contain"
+                  />
+                )}
+              </>
             )}
             <span
               className="text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded-full"
@@ -680,294 +698,300 @@ export default function ProjectDetail() {
           </section>
         )}
 
-        <section>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-xs uppercase tracking-wider text-brand-gray font-semibold">{t('projectDetail.axes.title')}</h2>
-            {isMaster && (
-              <button
-                onClick={() => setShowAxisEditor((v) => !v)}
-                className="text-xs font-semibold text-brand-orange hover:underline"
-              >
-                {showAxisEditor ? t('projectDetail.axes.closeEditor') : t('projectDetail.axes.editAxes')}
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-4">
-            {axes.map((axis) => {
-              const axisTasks = tasks.filter((t) => t.axis_id === axis.id)
-              const axisActual = axisTasks.reduce((s, t) => s + Number(t.actual_amount), 0)
-              const axisPending = pendingAmount(axisTasks)
-              const axisProjected = projectedClose(axisTasks)
-              const axisBudget = Number(axis.budget_amount)
-              const axisOver = axisProjected > axisBudget
-              const axisAvailable = axisBudget - axisProjected
-              const execPct = axisBudget > 0 ? (axisActual / axisBudget) * 100 : 0
-              const pct = Math.min(100, execPct)
-              // Lo proyectado (por pagar) se dibuja a continuación de lo ejecutado, más clarito.
-              const pendingPct = axisBudget > 0 ? Math.min(100 - pct, (axisPending / axisBudget) * 100) : 0
-              return (
-                <div key={axis.id} className={`bg-white border rounded-lg p-4 ${axisOver ? 'border-brand-red' : 'border-brand-line'}`}>
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: axis.color }} />
-                    <span className="text-xs font-semibold text-brand-carbon">{localized(axis.name, axis.name_pt, lang)}</span>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-display font-semibold text-brand-carbon">
-                      {project.currency} {money(Number(axis.budget_amount))}
-                    </span>
-                    <span className={`text-xs font-semibold ${axisOver ? 'text-brand-red' : 'text-brand-carbon'}`}>
-                      {t('projectDetail.axes.execution', {
-                        pct: execPct.toLocaleString(lang === 'pt-BR' ? 'pt-BR' : 'es-AR', { maximumFractionDigits: 1 }),
-                      })}
-                    </span>
-                  </div>
-                  <div className="h-1.5 bg-brand-line rounded-full mt-2 mb-1 overflow-hidden flex">
-                    <div className="h-full" style={{ width: `${pct}%`, backgroundColor: axis.color }} />
-                    <div className="h-full" style={{ width: `${pendingPct}%`, backgroundColor: axis.color, opacity: 0.35 }} />
-                  </div>
-                  <div className="text-[10px] text-brand-gray">
-                    {t('projectDetail.axes.summary', { actual: money(axisActual), pending: money(axisPending) })}
-                  </div>
-                  <div className={`text-[10px] font-semibold mt-0.5 ${axisOver ? 'text-brand-red' : 'text-brand-gray'}`}>
-                    {t('projectDetail.axes.projectedClose', { amount: money(axisProjected) })} {axisOver && '⚠'}
-                  </div>
-                  <div className={`text-[10px] mt-0.5 ${axisOver ? 'text-brand-red font-semibold' : 'text-brand-gray'}`}>
-                    {axisOver
-                      ? t('projectDetail.axes.exceeded', { amount: money(-axisAvailable) })
-                      : t('projectDetail.axes.available', { amount: money(axisAvailable) })}
-                  </div>
-                </div>
-              )
-            })}
-            {axes.length === 0 && <p className="text-sm text-brand-gray col-span-full">{t('projectDetail.axes.none')}</p>}
-          </div>
-
-          {isMaster && showAxisEditor && (
-            <AxisEditor
-              axes={axes}
-              tasks={tasks}
-              totalBudget={Number(project.total_budget)}
-              projectActualTotal={actualTotal}
-              currency={project.currency}
-              changeLog={data.changeLog}
-              onSave={(rows, reason, adjustTotal) => saveAxisPlan.mutate({ rows, reason, adjustTotal })}
-              onDelete={(axis, reason) => deleteAxis.mutate({ axis, reason })}
-              onRetranslate={(axis) => retranslate.mutate({ table: 'axes', id: axis.id, sourceText: axis.name, column: 'name_pt' })}
-            />
-          )}
-        </section>
-
-        <section>
-          <div className="flex items-center gap-2 mb-4 flex-wrap">
-            {data.lists.map((l) => (
-              <ListTab
-                key={l.id}
-                list={l}
-                lang={lang}
-                active={list?.id === l.id}
-                canEdit={canEdit}
-                onSelect={() => setActiveListId(l.id)}
-                onRename={(name) => updateList.mutate({ id: l.id, name })}
-                onDelete={() => {
-                  if (confirm(t('projectDetail.board.deleteListConfirm', { name: l.name }))) deleteList.mutate(l.id)
-                }}
-                onRetranslate={() => retranslate.mutate({ table: 'lists', id: l.id, sourceText: l.name, column: 'name_pt' })}
-              />
-            ))}
-            {canEdit && <AddInline placeholder={t('projectDetail.board.newList')} onSubmit={(name) => addList.mutate(name)} />}
-          </div>
-
-          {boardDirty && (
-            <div className="sticky top-2 z-30 mb-4 bg-brand-carbon text-white rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow">
-              <div className="text-sm">
-                <span className="font-semibold">{t('projectDetail.board.unsaved')}</span>
-                <span className="text-white/70">{t('projectDetail.board.unsavedHint')}</span>
+        {view === 'inicio' ? (
+          <ProjectHub slug={project.slug} personName={profile?.full_name} />
+        ) : (
+          <>
+            <section>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-xs uppercase tracking-wider text-brand-gray font-semibold">{t('projectDetail.axes.title')}</h2>
+                {isMaster && (
+                  <button
+                    onClick={() => setShowAxisEditor((v) => !v)}
+                    className="text-xs font-semibold text-brand-orange hover:underline"
+                  >
+                    {showAxisEditor ? t('projectDetail.axes.closeEditor') : t('projectDetail.axes.editAxes')}
+                  </button>
+                )}
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={discardBoard}
-                  disabled={commitBoard.isPending}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20 disabled:opacity-50"
-                >
-                  {t('projectDetail.board.discard')}
-                </button>
-                <button
-                  onClick={() => commitBoard.mutate()}
-                  disabled={commitBoard.isPending}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-md bg-brand-orange text-white disabled:opacity-50"
-                >
-                  {commitBoard.isPending ? t('common.saving') : t('common.saveChanges')}
-                </button>
-              </div>
-            </div>
-          )}
 
-          {crossListDuplicates.length > 0 && (
-            <div className="mb-4 space-y-1">
-              {crossListDuplicates.map(([tempId, pd]) => {
-                const targetGroup = data.groups.find((g) => g.id === pd.targetGroupId)
-                const targetList = data.lists.find((l) => l.id === targetGroup?.list_id)
-                return (
-                  <div key={tempId} className="text-xs bg-white border border-brand-line rounded-md px-3 py-2 flex items-center justify-between">
-                    <span>
-                      {t('projectDetail.board.copyOf', {
-                        title: localized(pd.source.title, pd.source.title_pt, lang),
-                        list: targetList ? localized(targetList.name, targetList.name_pt, lang) : undefined,
-                        group: targetGroup ? localized(targetGroup.name, targetGroup.name_pt, lang) : undefined,
-                      })}
-                    </span>
-                    <button onClick={() => removePendingDuplicate(tempId)} className="text-brand-gray hover:text-brand-red">
-                      {t('common.remove')}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-4">
+                {axes.map((axis) => {
+                  const axisTasks = tasks.filter((t) => t.axis_id === axis.id)
+                  const axisActual = axisTasks.reduce((s, t) => s + Number(t.actual_amount), 0)
+                  const axisPending = pendingAmount(axisTasks)
+                  const axisProjected = projectedClose(axisTasks)
+                  const axisBudget = Number(axis.budget_amount)
+                  const axisOver = axisProjected > axisBudget
+                  const axisAvailable = axisBudget - axisProjected
+                  const execPct = axisBudget > 0 ? (axisActual / axisBudget) * 100 : 0
+                  const pct = Math.min(100, execPct)
+                  // Lo proyectado (por pagar) se dibuja a continuación de lo ejecutado, más clarito.
+                  const pendingPct = axisBudget > 0 ? Math.min(100 - pct, (axisPending / axisBudget) * 100) : 0
+                  return (
+                    <div key={axis.id} className={`bg-white border rounded-lg p-4 ${axisOver ? 'border-brand-red' : 'border-brand-line'}`}>
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: axis.color }} />
+                        <span className="text-xs font-semibold text-brand-carbon">{localized(axis.name, axis.name_pt, lang)}</span>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-sm font-display font-semibold text-brand-carbon">
+                          {project.currency} {money(Number(axis.budget_amount))}
+                        </span>
+                        <span className={`text-xs font-semibold ${axisOver ? 'text-brand-red' : 'text-brand-carbon'}`}>
+                          {t('projectDetail.axes.execution', {
+                            pct: execPct.toLocaleString(lang === 'pt-BR' ? 'pt-BR' : 'es-AR', { maximumFractionDigits: 1 }),
+                          })}
+                        </span>
+                      </div>
+                      <div className="h-1.5 bg-brand-line rounded-full mt-2 mb-1 overflow-hidden flex">
+                        <div className="h-full" style={{ width: `${pct}%`, backgroundColor: axis.color }} />
+                        <div className="h-full" style={{ width: `${pendingPct}%`, backgroundColor: axis.color, opacity: 0.35 }} />
+                      </div>
+                      <div className="text-[10px] text-brand-gray">
+                        {t('projectDetail.axes.summary', { actual: money(axisActual), pending: money(axisPending) })}
+                      </div>
+                      <div className={`text-[10px] font-semibold mt-0.5 ${axisOver ? 'text-brand-red' : 'text-brand-gray'}`}>
+                        {t('projectDetail.axes.projectedClose', { amount: money(axisProjected) })} {axisOver && '⚠'}
+                      </div>
+                      <div className={`text-[10px] mt-0.5 ${axisOver ? 'text-brand-red font-semibold' : 'text-brand-gray'}`}>
+                        {axisOver
+                          ? t('projectDetail.axes.exceeded', { amount: money(-axisAvailable) })
+                          : t('projectDetail.axes.available', { amount: money(axisAvailable) })}
+                      </div>
+                    </div>
+                  )
+                })}
+                {axes.length === 0 && <p className="text-sm text-brand-gray col-span-full">{t('projectDetail.axes.none')}</p>}
+              </div>
+
+              {isMaster && showAxisEditor && (
+                <AxisEditor
+                  axes={axes}
+                  tasks={tasks}
+                  totalBudget={Number(project.total_budget)}
+                  projectActualTotal={actualTotal}
+                  currency={project.currency}
+                  changeLog={data.changeLog}
+                  onSave={(rows, reason, adjustTotal) => saveAxisPlan.mutate({ rows, reason, adjustTotal })}
+                  onDelete={(axis, reason) => deleteAxis.mutate({ axis, reason })}
+                  onRetranslate={(axis) => retranslate.mutate({ table: 'axes', id: axis.id, sourceText: axis.name, column: 'name_pt' })}
+                />
+              )}
+            </section>
+
+            <section>
+              <div className="flex items-center gap-2 mb-4 flex-wrap">
+                {data.lists.map((l) => (
+                  <ListTab
+                    key={l.id}
+                    list={l}
+                    lang={lang}
+                    active={list?.id === l.id}
+                    canEdit={canEdit}
+                    onSelect={() => setActiveListId(l.id)}
+                    onRename={(name) => updateList.mutate({ id: l.id, name })}
+                    onDelete={() => {
+                      if (confirm(t('projectDetail.board.deleteListConfirm', { name: l.name }))) deleteList.mutate(l.id)
+                    }}
+                    onRetranslate={() => retranslate.mutate({ table: 'lists', id: l.id, sourceText: l.name, column: 'name_pt' })}
+                  />
+                ))}
+                {canEdit && <AddInline placeholder={t('projectDetail.board.newList')} onSubmit={(name) => addList.mutate(name)} />}
+              </div>
+
+              {boardDirty && (
+                <div className="sticky top-2 z-30 mb-4 bg-brand-carbon text-white rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow">
+                  <div className="text-sm">
+                    <span className="font-semibold">{t('projectDetail.board.unsaved')}</span>
+                    <span className="text-white/70">{t('projectDetail.board.unsavedHint')}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={discardBoard}
+                      disabled={commitBoard.isPending}
+                      className="text-xs font-semibold px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20 disabled:opacity-50"
+                    >
+                      {t('projectDetail.board.discard')}
+                    </button>
+                    <button
+                      onClick={() => commitBoard.mutate()}
+                      disabled={commitBoard.isPending}
+                      className="text-xs font-semibold px-3 py-1.5 rounded-md bg-brand-orange text-white disabled:opacity-50"
+                    >
+                      {commitBoard.isPending ? t('common.saving') : t('common.saveChanges')}
                     </button>
                   </div>
-                )
-              })}
-            </div>
-          )}
-
-          {!list && <p className="text-sm text-brand-gray">{t('projectDetail.board.noListsYet')}</p>}
-
-          {list && (
-            <div className="space-y-6">
-              {groupsOfList.map((group) => {
-                const groupTaskIds = boardDraft
-                  ? boardDraft[group.id] ?? []
-                  : tasks
-                      .filter((t) => t.group_id === group.id)
-                      .sort((a, b) => a.sort_order - b.sort_order)
-                      .map((t) => t.id)
-                const groupTasks = groupTaskIds
-                  .map((id): Task | null => {
-                    if (id.startsWith('new:')) {
-                      const pd = pendingDuplicates[id]
-                      return pd ? { ...pd.source, id, group_id: pd.targetGroupId } : null
-                    }
-                    return tasks.find((t) => t.id === id) ?? null
-                  })
-                  .filter((t): t is Task => !!t)
-                const gPending = pendingAmount(groupTasks)
-                const gActual = groupTasks.reduce((s, t) => s + Number(t.actual_amount), 0)
-
-                function dropOnGroup(toIndex: number) {
-                  if (!draggedTaskId) return
-                  moveTaskInBoard(draggedTaskId, group.id, toIndex)
-                  setDraggedTaskId(null)
-                }
-
-                return (
-                  <div key={group.id} className="bg-white border border-brand-line rounded-xl overflow-hidden">
-                    <GroupHeader
-                      group={group}
-                      lang={lang}
-                      canEdit={canEdit}
-                      summary={t('projectDetail.axes.summary', { actual: money(gActual), pending: money(gPending) })}
-                      onRename={(name) => updateGroup.mutate({ id: group.id, name })}
-                      onDelete={() => {
-                        if (confirm(t('projectDetail.board.deleteGroupConfirm', { name: group.name }))) deleteGroup.mutate(group.id)
-                      }}
-                      onRetranslate={() => retranslate.mutate({ table: 'groups', id: group.id, sourceText: group.name, column: 'name_pt' })}
-                    />
-                    <div className="divide-y divide-brand-line">
-                      {groupTasks.map((task) =>
-                        task.id.startsWith('new:') ? (
-                          <PendingTaskRow
-                            key={task.id}
-                            task={task}
-                            axes={axes}
-                            currency={project.currency}
-                            draggable={canEdit}
-                            isDragging={draggedTaskId === task.id}
-                            onDragStart={() => setDraggedTaskId(task.id)}
-                            onDragEnd={() => setDraggedTaskId(null)}
-                            onDropOn={() => {
-                              if (!draggedTaskId || draggedTaskId === task.id) return
-                              dropOnGroup(groupTaskIds.indexOf(task.id))
-                            }}
-                            onRemove={() => removePendingDuplicate(task.id)}
-                          />
-                        ) : (
-                          <TaskRow
-                            key={task.id}
-                            task={task}
-                            lang={lang}
-                            axes={axes}
-                            providers={providers ?? []}
-                            allTasks={tasks}
-                            dependencies={data.dependencies}
-                            currency={project.currency}
-                            canEdit={canEdit}
-                            isOpen={openTaskId === task.id}
-                            onToggle={() => setOpenTaskId(openTaskId === task.id ? null : task.id)}
-                            onUpdate={(patch) => updateTask.mutate({ id: task.id, patch })}
-                            onDelete={() => {
-                              if (confirm(t('projectDetail.board.deleteTaskConfirm', { title: task.title }))) deleteTask.mutate(task.id)
-                            }}
-                            onAddProvider={(input) => addProvider.mutateAsync(input)}
-                            onAddDependency={(dependsOnId) => addDependency.mutate({ taskId: task.id, dependsOnId })}
-                            onRemoveDependency={(dependsOnId) => removeDependency.mutate({ taskId: task.id, dependsOnId })}
-                            draggable={canEdit}
-                            isDragging={draggedTaskId === task.id}
-                            onDragStart={() => setDraggedTaskId(task.id)}
-                            onDragEnd={() => setDraggedTaskId(null)}
-                            onDropOn={() => {
-                              if (!draggedTaskId || draggedTaskId === task.id) return
-                              dropOnGroup(groupTaskIds.indexOf(task.id))
-                            }}
-                            costs={data.costs.filter((c) => c.task_id === task.id)}
-                            rateHint={rateHint ? String(rateHint) : ''}
-                            onSaveDraft={(patch, ops) => saveTaskDraft.mutate({ id: task.id, patch, ops })}
-                            lists={data.lists}
-                            allGroups={data.groups}
-                            onDuplicate={(targetGroupId) => duplicateTaskTo(task, targetGroupId)}
-                            onRetranslate={() =>
-                              retranslate.mutate({
-                                table: 'tasks',
-                                id: task.id,
-                                sourceText: task.title,
-                                column: 'title_pt',
-                                extra: task.description ? { sourceText: task.description, column: 'description_pt' } : undefined,
-                              })
-                            }
-                          />
-                        ),
-                      )}
-                      {groupTasks.length === 0 && (
-                        <p className="text-sm text-brand-gray px-5 py-4">{t('projectDetail.board.noTasksYet')}</p>
-                      )}
-                      {canEdit && (
-                        <div
-                          onDragOver={(e) => {
-                            e.preventDefault()
-                          }}
-                          onDrop={(e) => {
-                            e.preventDefault()
-                            dropOnGroup(groupTaskIds.length)
-                          }}
-                          className="h-3"
-                        />
-                      )}
-                    </div>
-                    {canEdit && !boardDirty && (
-                      <div className="px-5 py-3 bg-brand-cream/50">
-                        <AddTaskForm axes={axes} onSubmit={(input) => addTask.mutate({ groupId: group.id, ...input })} />
-                      </div>
-                    )}
-                    {canEdit && boardDirty && (
-                      <p className="px-5 py-3 bg-brand-cream/50 text-xs text-brand-gray">
-                        {t('projectDetail.board.blockedByPending')}
-                      </p>
-                    )}
-                  </div>
-                )
-              })}
-
-              {canEdit && (
-                <AddInline placeholder={t('projectDetail.board.newGroup')} onSubmit={(name) => addGroup.mutate({ listId: list.id, name })} />
+                </div>
               )}
-            </div>
-          )}
-        </section>
+
+              {crossListDuplicates.length > 0 && (
+                <div className="mb-4 space-y-1">
+                  {crossListDuplicates.map(([tempId, pd]) => {
+                    const targetGroup = data.groups.find((g) => g.id === pd.targetGroupId)
+                    const targetList = data.lists.find((l) => l.id === targetGroup?.list_id)
+                    return (
+                      <div key={tempId} className="text-xs bg-white border border-brand-line rounded-md px-3 py-2 flex items-center justify-between">
+                        <span>
+                          {t('projectDetail.board.copyOf', {
+                            title: localized(pd.source.title, pd.source.title_pt, lang),
+                            list: targetList ? localized(targetList.name, targetList.name_pt, lang) : undefined,
+                            group: targetGroup ? localized(targetGroup.name, targetGroup.name_pt, lang) : undefined,
+                          })}
+                        </span>
+                        <button onClick={() => removePendingDuplicate(tempId)} className="text-brand-gray hover:text-brand-red">
+                          {t('common.remove')}
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
+              {!list && <p className="text-sm text-brand-gray">{t('projectDetail.board.noListsYet')}</p>}
+
+              {list && (
+                <div className="space-y-6">
+                  {groupsOfList.map((group) => {
+                    const groupTaskIds = boardDraft
+                      ? boardDraft[group.id] ?? []
+                      : tasks
+                          .filter((t) => t.group_id === group.id)
+                          .sort((a, b) => a.sort_order - b.sort_order)
+                          .map((t) => t.id)
+                    const groupTasks = groupTaskIds
+                      .map((id): Task | null => {
+                        if (id.startsWith('new:')) {
+                          const pd = pendingDuplicates[id]
+                          return pd ? { ...pd.source, id, group_id: pd.targetGroupId } : null
+                        }
+                        return tasks.find((t) => t.id === id) ?? null
+                      })
+                      .filter((t): t is Task => !!t)
+                    const gPending = pendingAmount(groupTasks)
+                    const gActual = groupTasks.reduce((s, t) => s + Number(t.actual_amount), 0)
+
+                    function dropOnGroup(toIndex: number) {
+                      if (!draggedTaskId) return
+                      moveTaskInBoard(draggedTaskId, group.id, toIndex)
+                      setDraggedTaskId(null)
+                    }
+
+                    return (
+                      <div key={group.id} className="bg-white border border-brand-line rounded-xl overflow-hidden">
+                        <GroupHeader
+                          group={group}
+                          lang={lang}
+                          canEdit={canEdit}
+                          summary={t('projectDetail.axes.summary', { actual: money(gActual), pending: money(gPending) })}
+                          onRename={(name) => updateGroup.mutate({ id: group.id, name })}
+                          onDelete={() => {
+                            if (confirm(t('projectDetail.board.deleteGroupConfirm', { name: group.name }))) deleteGroup.mutate(group.id)
+                          }}
+                          onRetranslate={() => retranslate.mutate({ table: 'groups', id: group.id, sourceText: group.name, column: 'name_pt' })}
+                        />
+                        <div className="divide-y divide-brand-line">
+                          {groupTasks.map((task) =>
+                            task.id.startsWith('new:') ? (
+                              <PendingTaskRow
+                                key={task.id}
+                                task={task}
+                                axes={axes}
+                                currency={project.currency}
+                                draggable={canEdit}
+                                isDragging={draggedTaskId === task.id}
+                                onDragStart={() => setDraggedTaskId(task.id)}
+                                onDragEnd={() => setDraggedTaskId(null)}
+                                onDropOn={() => {
+                                  if (!draggedTaskId || draggedTaskId === task.id) return
+                                  dropOnGroup(groupTaskIds.indexOf(task.id))
+                                }}
+                                onRemove={() => removePendingDuplicate(task.id)}
+                              />
+                            ) : (
+                              <TaskRow
+                                key={task.id}
+                                task={task}
+                                lang={lang}
+                                axes={axes}
+                                providers={providers ?? []}
+                                allTasks={tasks}
+                                dependencies={data.dependencies}
+                                currency={project.currency}
+                                canEdit={canEdit}
+                                isOpen={openTaskId === task.id}
+                                onToggle={() => setOpenTaskId(openTaskId === task.id ? null : task.id)}
+                                onUpdate={(patch) => updateTask.mutate({ id: task.id, patch })}
+                                onDelete={() => {
+                                  if (confirm(t('projectDetail.board.deleteTaskConfirm', { title: task.title }))) deleteTask.mutate(task.id)
+                                }}
+                                onAddProvider={(input) => addProvider.mutateAsync(input)}
+                                onAddDependency={(dependsOnId) => addDependency.mutate({ taskId: task.id, dependsOnId })}
+                                onRemoveDependency={(dependsOnId) => removeDependency.mutate({ taskId: task.id, dependsOnId })}
+                                draggable={canEdit}
+                                isDragging={draggedTaskId === task.id}
+                                onDragStart={() => setDraggedTaskId(task.id)}
+                                onDragEnd={() => setDraggedTaskId(null)}
+                                onDropOn={() => {
+                                  if (!draggedTaskId || draggedTaskId === task.id) return
+                                  dropOnGroup(groupTaskIds.indexOf(task.id))
+                                }}
+                                costs={data.costs.filter((c) => c.task_id === task.id)}
+                                rateHint={rateHint ? String(rateHint) : ''}
+                                onSaveDraft={(patch, ops) => saveTaskDraft.mutate({ id: task.id, patch, ops })}
+                                lists={data.lists}
+                                allGroups={data.groups}
+                                onDuplicate={(targetGroupId) => duplicateTaskTo(task, targetGroupId)}
+                                onRetranslate={() =>
+                                  retranslate.mutate({
+                                    table: 'tasks',
+                                    id: task.id,
+                                    sourceText: task.title,
+                                    column: 'title_pt',
+                                    extra: task.description ? { sourceText: task.description, column: 'description_pt' } : undefined,
+                                  })
+                                }
+                              />
+                            ),
+                          )}
+                          {groupTasks.length === 0 && (
+                            <p className="text-sm text-brand-gray px-5 py-4">{t('projectDetail.board.noTasksYet')}</p>
+                          )}
+                          {canEdit && (
+                            <div
+                              onDragOver={(e) => {
+                                e.preventDefault()
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault()
+                                dropOnGroup(groupTaskIds.length)
+                              }}
+                              className="h-3"
+                            />
+                          )}
+                        </div>
+                        {canEdit && !boardDirty && (
+                          <div className="px-5 py-3 bg-brand-cream/50">
+                            <AddTaskForm axes={axes} onSubmit={(input) => addTask.mutate({ groupId: group.id, ...input })} />
+                          </div>
+                        )}
+                        {canEdit && boardDirty && (
+                          <p className="px-5 py-3 bg-brand-cream/50 text-xs text-brand-gray">
+                            {t('projectDetail.board.blockedByPending')}
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })}
+
+                  {canEdit && (
+                    <AddInline placeholder={t('projectDetail.board.newGroup')} onSubmit={(name) => addGroup.mutate({ listId: list.id, name })} />
+                  )}
+                </div>
+              )}
+            </section>
+          </>
+        )}
       </main>
     </div>
   )

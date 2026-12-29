@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
+import EditableName from './EditableName'
 import type { Profile, ProjectRole } from '../types/database'
 
 type MemberRow = { project_id: string; user_id: string; role: ProjectRole; profiles: Profile | null }
@@ -18,6 +20,8 @@ export default function ProjectMembersPanel({ projectId }: { projectId: string }
   const queryClient = useQueryClient()
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<ProjectRole>('team')
+  const [name, setName] = useState('')
+  const { profile, updateName } = useAuth()
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -47,22 +51,31 @@ export default function ProjectMembersPanel({ projectId }: { projectId: string }
     enabled: memberIds.length > 0,
   })
 
+  // Solo el Owner llega a este panel; la base le permite cambiar el nombre de cualquier perfil.
+  async function saveName(who: { id: string } | { email: string }, fullName: string) {
+    const update = supabase.from('profiles').update({ full_name: fullName })
+    const { error } = 'id' in who ? await update.eq('id', who.id) : await update.eq('email', who.email.toLowerCase())
+    return error?.message ?? null
+  }
+
   function invalidate() {
     queryClient.invalidateQueries({ queryKey: ['project-members', projectId] })
   }
 
   const invite = useMutation({
-    mutationFn: async (target: { email: string; role: ProjectRole }) => {
+    mutationFn: async (target: { email: string; role: ProjectRole; name?: string }) => {
       const { data, error } = await supabase.functions.invoke<{ ok: boolean; invited: boolean; error?: string }>(
         'invite-project-member',
         { body: { email: target.email, project_id: projectId, role: target.role } },
       )
       if (error) throw error
       if (data && !data.ok) throw new Error(data.error ?? t('membersPanel.errorGeneric'))
+      if (target.name) await saveName({ email: target.email }, target.name)
       return data
     },
     onSuccess: (data) => {
       setEmail('')
+      setName('')
       setError(null)
       setNotice(data?.invited ? t('membersPanel.invited') : t('membersPanel.assigned'))
       invalidate()
@@ -97,7 +110,16 @@ export default function ProjectMembersPanel({ projectId }: { projectId: string }
           <div key={m.user_id} className="flex items-center gap-2 text-sm py-1">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-brand-carbon">{m.profiles?.full_name || m.profiles?.email || m.user_id}</span>
+                <EditableName
+                  className="text-brand-carbon"
+                  value={m.profiles?.full_name}
+                  fallback={m.profiles?.email ?? m.user_id}
+                  onSave={async (value) => {
+                    const message = m.user_id === profile?.id ? (await updateName(value)).error : await saveName({ id: m.user_id }, value)
+                    invalidate()
+                    return message
+                  }}
+                />
                 {m.profiles?.full_name && <span className="text-xs text-brand-gray">{m.profiles.email}</span>}
               </div>
               {status && (
@@ -160,10 +182,19 @@ export default function ProjectMembersPanel({ projectId }: { projectId: string }
         onSubmit={(e: FormEvent) => {
           e.preventDefault()
           if (!email.trim()) return
-          invite.mutate({ email: email.trim(), role })
+          invite.mutate({ email: email.trim(), role, name: name.trim() })
         }}
         className="flex flex-wrap items-center gap-2 pt-2 border-t border-brand-line"
       >
+        <input
+          type="text"
+          value={name}
+          maxLength={80}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t('common.fullName')}
+          aria-label={t('common.fullName')}
+          className="flex-1 min-w-[160px] text-sm px-3 py-1.5 rounded-md border border-brand-line"
+        />
         <input
           type="email"
           value={email}

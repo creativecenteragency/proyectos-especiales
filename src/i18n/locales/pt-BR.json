@@ -1,5 +1,8 @@
 {
   "common": {
+    "fullName": "Nome e sobrenome",
+    "editName": "Editar nome",
+    "addName": "Adicionar nome",
     "projectStatus": {
       "propuesta": "Proposta",
       "activo": "Ativo",
@@ -40,6 +43,7 @@
     "dependencyLinkError": "Não foi possível vincular a tarefa: {{error}}",
     "copySuffix": " (cópia)",
     "backToProjects": "← Projetos",
+    "backToProject": "← Voltar ao projeto",
     "settings": "Configurações",
     "clientLogo": "Logo do cliente",
     "projectMembers": "Membros do projeto",
@@ -182,7 +186,7 @@
         "rate": "Falta a cotação em uma linha que está em outra moeda que a do projeto."
       }
     },
-    "managementReports": "Relatórios de gestão"
+    "managementReports": "Relatórios mensais"
   },
   "projectsList": {
     "settings": "Configurações",
@@ -564,5 +568,26 @@
     "cancel": "Cancelar",
     "authorize": "Autorizar",
     "wait": "Um momento…"
+  },
+  "projectHub": {
+    "greeting": "Olá",
+    "greetingName": "Olá, {{name}}",
+    "label": "Seções do projeto",
+    "monthlyReports": {
+      "title": "Relatórios mensais",
+      "description": "Relatórios de gestão de cada mês"
+    },
+    "investment": {
+      "title": "Execução do investimento",
+      "description": "Eixos e meses: o planejado e o executado"
+    },
+    "budgetReport": {
+      "title": "Relatório de orçamento",
+      "description": "Resumo financeiro para imprimir ou salvar"
+    },
+    "proposal": {
+      "title": "Proposta original",
+      "description": "O ponto de partida do projeto"
+    }
   }
 }

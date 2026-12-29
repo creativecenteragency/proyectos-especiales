@@ -5,7 +5,8 @@ import BrandMark from '../components/BrandMark'
 
 export default function SetPassword() {
   const { t } = useTranslation()
-  const { updatePassword } = useAuth()
+  const { profile, updatePassword, updateName } = useAuth()
+  const [name, setName] = useState(profile?.full_name ?? '')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -25,7 +26,9 @@ export default function SetPassword() {
     }
 
     setSubmitting(true)
-    const { error } = await updatePassword(password)
+    // El nombre primero: al guardar la contraseña se sale de esta pantalla.
+    const nameResult = name.trim() ? await updateName(name.trim()) : { error: null }
+    const { error } = nameResult.error ? nameResult : await updatePassword(password)
     if (error) setError(error)
     setSubmitting(false)
   }
@@ -40,6 +43,19 @@ export default function SetPassword() {
           <BrandMark className="h-8 w-8 mb-2" />
           <h1 className="text-xl font-semibold font-display text-brand-carbon">{t('setPassword.title')}</h1>
           <p className="text-sm text-brand-gray">{t('setPassword.subtitle')}</p>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-sm font-medium text-brand-carbon">{t('common.fullName')}</label>
+          <input
+            type="text"
+            required
+            maxLength={80}
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full rounded-md border border-brand-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange/40"
+          />
         </div>
 
         <div className="space-y-1">

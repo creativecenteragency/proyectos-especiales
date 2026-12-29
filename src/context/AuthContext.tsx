@@ -17,6 +17,7 @@ interface AuthState {
   signOut: () => Promise<void>
   updatePassword: (password: string) => Promise<{ error: string | null }>
   resetPassword: (email: string) => Promise<{ error: string | null }>
+  updateName: (name: string) => Promise<{ error: string | null }>
 }
 
 const AuthContext = createContext<AuthState | undefined>(undefined)
@@ -81,9 +82,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error?.message ?? null }
   }
 
+  // El nombre propio (se usa en el saludo). La base solo deja cambiar esta columna del perfil.
+  async function updateName(name: string) {
+    if (!session) return { error: null }
+    const { error } = await supabase.from('profiles').update({ full_name: name }).eq('id', session.user.id)
+    if (!error) setProfile((current) => (current ? { ...current, full_name: name } : current))
+    return { error: error?.message ?? null }
+  }
+
   return (
     <AuthContext.Provider
-      value={{ session, profile, loading, passwordRecovery, signIn, signOut, updatePassword, resetPassword }}
+      value={{ session, profile, loading, passwordRecovery, signIn, signOut, updatePassword, resetPassword, updateName }}
     >
       {children}
     </AuthContext.Provider>

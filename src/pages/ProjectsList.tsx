@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { localized, translateBatchToPt } from '../lib/translate'
 import { useAuth } from '../context/AuthContext'
 import BrandMark from '../components/BrandMark'
+import EditableName from '../components/EditableName'
 import Dropdown, { DropdownLink } from '../components/Dropdown'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import type { Client, Project } from '../types/database'
@@ -24,7 +25,7 @@ const slugify = (s: string) =>
 export default function ProjectsList() {
   const { t, i18n } = useTranslation()
   const numberLocale = i18n.resolvedLanguage === 'pt-BR' ? 'pt-BR' : 'es-AR'
-  const { profile, signOut } = useAuth()
+  const { profile, signOut, updateName } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
@@ -59,7 +60,13 @@ export default function ProjectsList() {
             <BrandMark className="h-8 w-8" />
             <div>
               <h1 className="font-display font-semibold text-brand-carbon leading-tight">Proyectos Especiales</h1>
-              <p className="text-xs text-brand-gray">{profile?.full_name || profile?.email}</p>
+              <div className="text-xs text-brand-gray">
+                <EditableName
+                  value={profile?.full_name}
+                  fallback={profile?.email ?? ''}
+                  onSave={async (value) => (await updateName(value)).error}
+                />
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-4">

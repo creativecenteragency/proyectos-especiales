@@ -50,6 +50,14 @@ export default function App() {
         }
       />
       <Route
+        path="/proyecto/:slug/inversion"
+        element={
+          <RequireAuth>
+            <ProjectDetail view="inversion" />
+          </RequireAuth>
+        }
+      />
+      <Route
         path="/proyecto/:slug/informe"
         element={
           <RequireAuth>
