@@ -18,11 +18,12 @@ interface Props {
   files: NewsFile[]
   onOpenPhoto: (url: string) => void
   onToggleReport: () => void
+  onNotify: () => void
   onEdit: () => void
   onDelete: () => void
 }
 
-export default function NewsCard({ entry, files, onOpenPhoto, onToggleReport, onEdit, onDelete }: Props) {
+export default function NewsCard({ entry, files, onOpenPhoto, onToggleReport, onNotify, onEdit, onDelete }: Props) {
   const { t, i18n } = useTranslation()
   const { metric_before: before, metric_after: after } = entry
   const fmt = (n: number) => n.toLocaleString(i18n.language, { maximumFractionDigits: 2 })
@@ -30,6 +31,7 @@ export default function NewsCard({ entry, files, onOpenPhoto, onToggleReport, on
   const current = after ?? before
   const link = entry.link_url ? safeHttpUrl(entry.link_url) : null
   const player = link ? embedSrc(link) : null
+  const lastNotice = entry.notifications?.at(-1)
   const photos = files.filter((f) => f.kind === 'image')
   const videos = files.filter((f) => f.kind === 'video' && f.url)
   const documents = files.filter((f) => f.kind !== 'image' && f.kind !== 'video' && f.url)
@@ -103,7 +105,14 @@ export default function NewsCard({ entry, files, onOpenPhoto, onToggleReport, on
         </a>
       ))}
 
+      {lastNotice && (
+        <p className="mt-3 text-xs text-brand-gray" title={lastNotice.to.join(', ')}>
+          {t('news.notify.notified', { date: new Date(lastNotice.at).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' }), n: lastNotice.to.length })}
+        </p>
+      )}
+
       <div className="mt-3 flex justify-end gap-4 text-xs">
+        <button type="button" onClick={onNotify} className="mr-auto font-semibold text-brand-orange hover:underline">{t('news.notify.byEmail')}</button>
         <button type="button" onClick={onEdit} className="text-brand-gray hover:text-brand-carbon">{t('news.edit')}</button>
         <button type="button" onClick={onDelete} className="text-brand-gray hover:text-brand-red">{t('common.delete')}</button>
       </div>

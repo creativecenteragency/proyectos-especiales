@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { safeHttpUrl } from '../../lib/reports'
 import { ACCEPT_ATTR, formatBytes, MAX_FILE_BYTES } from '../../lib/reportAssets'
-import { emptyNews, NEWS_CATEGORIES, type NewsCategory, type NewsValues } from '../../lib/news'
+import { emptyNews, NEWS_CATEGORIES, type Member, type NewsCategory, type NewsValues, type NotifyChoice } from '../../lib/news'
+import RecipientPicker from './RecipientPicker'
 
 const FIELD = 'w-full rounded-md border border-brand-line bg-white px-3 py-2 text-sm'
 
@@ -10,13 +11,14 @@ interface Props {
   initial?: NewsValues
   /** Nombre de los archivos que la novedad ya tiene, por id. */
   fileNames?: Record<string, string>
+  members: Member[]
   saving: boolean
-  onSave: (values: NewsValues, files: File[]) => Promise<boolean>
+  onSave: (values: NewsValues, files: File[], notify: NotifyChoice | null) => Promise<boolean>
   onCancel?: () => void
 }
 
 // Para anotar rápido: lo único obligatorio es la frase; el resto está en "Más detalles".
-export default function NewsForm({ initial, fileNames, saving, onSave, onCancel }: Props) {
+export default function NewsForm({ initial, fileNames, members, saving, onSave, onCancel }: Props) {
   const { t } = useTranslation()
   const [values, setValues] = useState<NewsValues>(() => initial ?? emptyNews())
   const [before, setBefore] = useState(initial?.metric_before?.toString() ?? '')
@@ -25,6 +27,9 @@ export default function NewsForm({ initial, fileNames, saving, onSave, onCancel 
   const [rejected, setRejected] = useState<string[]>([])
   const [more, setMore] = useState(!!initial)
   const [linkError, setLinkError] = useState(false)
+  const [notify, setNotify] = useState(false)
+  const [choice, setChoice] = useState<NotifyChoice>({ userIds: [], lang: 'es' })
+  const willNotify = notify && choice.userIds.length > 0
 
   const set = <K extends keyof NewsValues>(key: K, value: NewsValues[K]) => setValues((v) => ({ ...v, [key]: value }))
   const number = (s: string) => (s.trim() === '' || !Number.isFinite(Number(s)) ? null : Number(s))
@@ -61,6 +66,7 @@ export default function NewsForm({ initial, fileNames, saving, onSave, onCancel 
         metric_after: number(after),
       },
       files,
+      willNotify ? choice : null,
     )
     if (ok && !initial) {
       setValues(emptyNews())
@@ -69,6 +75,8 @@ export default function NewsForm({ initial, fileNames, saving, onSave, onCancel 
       setFiles([])
       setRejected([])
       setMore(false)
+      setNotify(false)
+      setChoice((c) => ({ ...c, userIds: [] }))
     }
   }
 
@@ -98,7 +106,7 @@ export default function NewsForm({ initial, fileNames, saving, onSave, onCancel 
             <button type="button" onClick={onCancel} className="text-sm text-brand-gray hover:text-brand-carbon">{t('common.cancel')}</button>
           )}
           <button type="submit" disabled={saving || !values.title.trim()} className="text-sm font-semibold px-4 py-2 rounded-md bg-brand-orange text-white disabled:opacity-50">
-            {saving ? t('common.saving') : t('news.save')}
+            {saving ? t('common.saving') : willNotify ? t('news.notify.saveAndReview') : t('news.save')}
           </button>
         </div>
       </div>
@@ -161,6 +169,11 @@ export default function NewsForm({ initial, fileNames, saving, onSave, onCancel 
         <input type="checkbox" checked={values.in_report} onChange={(e) => set('in_report', e.target.checked)} />
         {t('news.inReport')}
       </label>
+      <label className="flex items-center gap-2 text-sm text-brand-carbon">
+        <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+        {t('news.notify.byEmail')}
+      </label>
+      {notify && <RecipientPicker members={members} value={choice} onChange={setChoice} />}
     </form>
   )
 }

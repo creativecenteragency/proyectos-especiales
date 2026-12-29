@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { initialAuthHashParams, supabase } from '../lib/supabase'
 import type { Profile } from '../types/database'
@@ -27,10 +27,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [passwordRecovery, setPasswordRecovery] = useState(false)
+  // Persona cuyo perfil ya se está mostrando.
+  const userIdRef = useRef<string | null>(null)
 
   async function loadProfile(userId: string) {
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
-    setProfile(data ?? null)
+    const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
+    // Si falla una actualización en segundo plano, se conserva el perfil que ya había.
+    if (!error) setProfile(data ?? null)
   }
 
   useEffect(() => {
@@ -38,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(data.session)
       if (data.session) {
         if (isInviteLink) setPasswordRecovery(true)
+        userIdRef.current = data.session.user.id
         loadProfile(data.session.user.id).finally(() => setLoading(false))
       } else {
         setLoading(false)
@@ -50,12 +54,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setSession(newSession)
-      if (newSession) {
-        setLoading(true)
-        loadProfile(newSession.user.id).finally(() => setLoading(false))
-      } else {
+      const userId = newSession?.user.id ?? null
+      if (!userId) {
+        userIdRef.current = null
         setProfile(null)
+        return
       }
+      // Supabase vuelve a avisar "SIGNED_IN" cada vez que se regresa a la pestaña. Si es la misma persona no se
+      // muestra "Cargando": eso desarmaba la pantalla y borraba lo que se estaba escribiendo.
+      if (userId === userIdRef.current) {
+        if (event !== 'TOKEN_REFRESHED') loadProfile(userId)
+        return
+      }
+      userIdRef.current = userId
+      setLoading(true)
+      loadProfile(userId).finally(() => setLoading(false))
     })
 
     return () => listener.subscription.unsubscribe()

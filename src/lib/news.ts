@@ -15,9 +15,23 @@ export interface NewsEntry {
   in_report: boolean
   asset_ids: string[]
   created_at: string
+  notifications?: { at: string; lang: 'es' | 'pt'; to: string[] }[]
 }
 
-export type NewsValues = Omit<NewsEntry, 'id' | 'project_id' | 'created_at'>
+export type NewsValues = Omit<NewsEntry, 'id' | 'project_id' | 'created_at' | 'notifications'>
+
+// Persona del proyecto a la que se le puede avisar.
+export interface Member {
+  id: string
+  email: string
+  name: string | null
+  role: 'team' | 'auditor'
+}
+
+export interface NotifyChoice {
+  userIds: string[]
+  lang: 'es' | 'pt'
+}
 
 // Fecha de hoy según el reloj de la persona (toISOString daría el día siguiente por la noche).
 export function todayLocal(): string {

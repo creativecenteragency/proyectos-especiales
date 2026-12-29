@@ -5,9 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { uploadReportAsset, useProjectAssets, useRefreshAssets } from '../lib/reportAssets'
-import { formatNewsMonth, NEWS_CATEGORIES, toValues, type NewsCategory, type NewsEntry, type NewsValues } from '../lib/news'
+import { formatNewsMonth, NEWS_CATEGORIES, toValues, type Member, type NewsCategory, type NewsEntry, type NewsValues, type NotifyChoice } from '../lib/news'
 import NewsForm from '../components/news/NewsForm'
 import NewsCard from '../components/news/NewsCard'
+import NotifyDialog from '../components/news/NotifyDialog'
 
 export default function NewsWall() {
   const { t, i18n } = useTranslation()
@@ -16,6 +17,8 @@ export default function NewsWall() {
   const queryClient = useQueryClient()
   const isMaster = !!profile?.is_master
   const [category, setCategory] = useState<NewsCategory | ''>('')
+  const [month, setMonth] = useState('')
+  const [notice, setNotice] = useState<{ id: string; title: string; choice: NotifyChoice } | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
 
@@ -46,13 +49,28 @@ export default function NewsWall() {
     },
   })
 
+  const membersQuery = useQuery({
+    queryKey: ['news-members', projectId],
+    enabled: !!projectId && isMaster,
+    queryFn: async (): Promise<Member[]> => {
+      const { data, error } = await supabase.from('project_members').select('user_id, role, profiles(email, full_name)').eq('project_id', projectId!)
+      if (error) throw error
+      const rows = (data ?? []) as unknown as { user_id: string; role: Member['role']; profiles: { email: string; full_name: string | null } | null }[]
+      return rows
+        .filter((m) => m.profiles && m.user_id !== session?.user.id)
+        .map((m) => ({ id: m.user_id, email: m.profiles!.email, name: m.profiles!.full_name, role: m.role }))
+        .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email))
+    },
+  })
+  const members = membersQuery.data ?? []
+
   const assets = useProjectAssets(projectId, isMaster)
   const refreshAssets = useRefreshAssets(projectId)
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['news', projectId] })
   const fail = (err: unknown) => alert(t('news.saveError', { error: (err as { message?: string }).message ?? String(err) }))
 
   const save = useMutation({
-    mutationFn: async ({ id, values, files }: { id?: string; values: NewsValues; files: File[] }) => {
+    mutationFn: async ({ id, values, files }: { id?: string; values: NewsValues; files: File[]; notify: NotifyChoice | null }) => {
       const uploaded: string[] = []
       const failed: string[] = []
       for (const file of files) {
@@ -61,13 +79,15 @@ export default function NewsWall() {
         else failed.push(result.name)
       }
       const row = { ...values, asset_ids: [...values.asset_ids, ...uploaded] }
-      const { error } = id
-        ? await supabase.from('news_entries').update(row).eq('id', id)
-        : await supabase.from('news_entries').insert({ ...row, project_id: projectId })
+      const { data: saved, error } = id
+        ? await supabase.from('news_entries').update(row).eq('id', id).select('id').single()
+        : await supabase.from('news_entries').insert({ ...row, project_id: projectId }).select('id').single()
       if (error) throw error
-      return failed
+      return { failed, id: saved.id as string }
     },
-    onSuccess: (failed) => {
+    onSuccess: ({ failed, id }, { values, notify }) => {
+      // Se guarda primero; el correo se revisa en una vista previa y se envía aparte.
+      if (notify) setNotice({ id, title: values.title, choice: notify })
       setEditing(null)
       invalidate()
       refreshAssets()
@@ -113,7 +133,8 @@ export default function NewsWall() {
   if (projectQuery.error || entriesQuery.error) return <div className="min-h-screen flex items-center justify-center text-brand-red">{t('news.loadError')}</div>
   if (!projectQuery.data || !profile) return <div className="min-h-screen flex items-center justify-center text-brand-gray">{t('common.loading')}</div>
 
-  const entries = (entriesQuery.data ?? []).filter((e) => !category || e.category === category)
+  const allMonths = [...new Set((entriesQuery.data ?? []).map((e) => e.entry_date.slice(0, 7)))]
+  const entries = (entriesQuery.data ?? []).filter((e) => (!category || e.category === category) && (!month || e.entry_date.startsWith(month)))
   const months = [...new Set(entries.map((e) => e.entry_date.slice(0, 7)))]
   const filesOf = (entry: NewsEntry) =>
     entry.asset_ids.flatMap((id) => {
@@ -137,7 +158,17 @@ export default function NewsWall() {
       </header>
 
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-        <NewsForm saving={save.isPending && !editing} onSave={(values, files) => save.mutateAsync({ values, files }).then(() => true, () => false)} />
+        <NewsForm members={members} saving={save.isPending && !editing} onSave={(values, files, notify) => save.mutateAsync({ values, files, notify }).then(() => true, () => false)} />
+
+        <label className="flex items-center gap-2 text-sm text-brand-gray">
+          {t('news.month')}
+          <select value={month} onChange={(e) => setMonth(e.target.value)} className="rounded-md border border-brand-line bg-white px-3 py-1.5 text-sm text-brand-carbon">
+            <option value="">{t('news.allMonths')}</option>
+            {allMonths.map((m) => (
+              <option key={m} value={m}>{formatNewsMonth(m, i18n.language)}</option>
+            ))}
+          </select>
+        </label>
 
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('news.category')}>
           {(['', ...NEWS_CATEGORIES] as const).map((c) => (
@@ -167,9 +198,10 @@ export default function NewsWall() {
                     key={entry.id}
                     initial={toValues(entry)}
                     fileNames={Object.fromEntries(filesOf(entry).map((f) => [f.id, f.name]))}
+                    members={members}
                     saving={save.isPending}
                     onCancel={() => setEditing(null)}
-                    onSave={(values, files) => save.mutateAsync({ id: entry.id, values, files }).then(() => true, () => false)}
+                    onSave={(values, files, notify) => save.mutateAsync({ id: entry.id, values, files, notify }).then(() => true, () => false)}
                   />
                 ) : (
                   <NewsCard
@@ -178,6 +210,7 @@ export default function NewsWall() {
                     files={filesOf(entry)}
                     onOpenPhoto={setPhotoUrl}
                     onToggleReport={() => toggleReport.mutate(entry)}
+                    onNotify={() => setNotice({ id: entry.id, title: entry.title, choice: { userIds: [], lang: 'es' } })}
                     onEdit={() => setEditing(entry.id)}
                     onDelete={() => {
                       if (confirm(t('news.deleteConfirm', { title: entry.title }))) remove.mutate(entry.id)
@@ -188,6 +221,19 @@ export default function NewsWall() {
           </section>
         ))}
       </main>
+
+      {notice && (
+        <NotifyDialog
+          entryId={notice.id}
+          title={notice.title}
+          members={members}
+          initial={notice.choice}
+          onClose={(sent) => {
+            setNotice(null)
+            if (sent) invalidate()
+          }}
+        />
+      )}
 
       {photoUrl && (
         <button type="button" onClick={() => setPhotoUrl(null)} aria-label={t('news.closePhoto')} className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 cursor-zoom-out">

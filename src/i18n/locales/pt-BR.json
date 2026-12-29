@@ -578,6 +578,28 @@
     "wait": "Um momento…"
   },
   "news": {
+    "month": "Mês",
+    "allMonths": "Todos",
+    "notify": {
+      "byEmail": "Avisar por e-mail",
+      "everyone": "Marcar todos",
+      "noMembers": "Este projeto ainda não tem outras pessoas.",
+      "team": "Equipe",
+      "client": "Cliente",
+      "language": "Idioma do e-mail",
+      "saveAndReview": "Salvar e revisar aviso",
+      "title": "Avisar por e-mail",
+      "close": "Fechar",
+      "preview": "Assim vai aparecer",
+      "test": "Enviar um teste para mim",
+      "send": "Enviar para {{n}}",
+      "sending": "Enviando…",
+      "testSent": "Enviamos o teste. Verifique seu e-mail.",
+      "sent": "Aviso enviado. Destinatários: {{n}}.",
+      "notified": "Avisado em {{date}} · destinatários: {{n}}",
+      "noKey": "Falta cadastrar a chave do Resend no Supabase (RESEND_API_KEY).",
+      "error": "Não foi possível concluir: {{error}}"
+    },
     "fileError": "A novidade foi salva, mas não foi possível enviar estes arquivos: {{names}}",
     "fileTooBig": "{{name}}: tem mais de 50 MB. Envie ao YouTube ou Drive e cole o link.",
     "fileUnsupported": "{{name}}: formato não aceito. Use fotos, vídeos MP4 ou WebM e PDF.",
