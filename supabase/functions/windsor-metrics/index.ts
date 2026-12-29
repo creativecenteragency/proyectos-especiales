@@ -81,7 +81,8 @@ Deno.serve(async (req) => {
 
   const ref = integration.account_ref.trim().toLowerCase()
   const matched = rows.filter((r) => String(r.account_name ?? '').toLowerCase().includes(ref))
-  const scoped = matched.length > 0 ? matched : rows
+  // Si la cuenta configurada no coincide con ninguna, solo el Owner ve el total: las demas cuentas son de otros clientes.
+  const scoped = matched.length > 0 ? matched : callerProfile?.is_master ? rows : []
 
   const sum = (key: string) => scoped.reduce((s, r) => s + (Number(r[key]) || 0), 0)
 

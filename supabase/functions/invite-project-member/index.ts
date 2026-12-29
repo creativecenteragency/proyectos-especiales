@@ -69,5 +69,16 @@ Deno.serve(async (req) => {
 
   if (memberError) return json({ error: 'member_insert_failed', detail: memberError.message }, 500)
 
-  return json({ ok: true, invited: !existingProfile })
+  // Si la cuenta ya existía pero nunca se activó (el enlace venció o no llegó), se reenvía la invitación.
+  let resent = false
+  if (existingProfile) {
+    const { data: existing } = await admin.auth.admin.getUserById(existingProfile.id)
+    if (existing?.user && !existing.user.email_confirmed_at) {
+      const { error: resendError } = await admin.auth.admin.inviteUserByEmail(existing.user.email ?? email.trim())
+      if (resendError) return json({ error: 'invite_failed', detail: resendError.message }, 500)
+      resent = true
+    }
+  }
+
+  return json({ ok: true, invited: !existingProfile || resent })
 })

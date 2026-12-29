@@ -38,6 +38,14 @@ Deno.serve(async (req) => {
   const { data: userData, error: userError } = await anonClient.auth.getUser(token)
   if (userError || !userData?.user) return json({ error: 'invalid_session' }, 401)
 
+  // Solo quien carga contenido (Owner o Equipo) puede usar la traduccion; el cliente no.
+  const userClient = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: authHeader } } })
+  const [{ data: profile }, { data: teamRows }] = await Promise.all([
+    userClient.from('profiles').select('is_master').eq('id', userData.user.id).maybeSingle(),
+    userClient.from('project_members').select('project_id').eq('user_id', userData.user.id).eq('role', 'team').limit(1),
+  ])
+  if (!profile?.is_master && !teamRows?.length) return json({ error: 'forbidden' }, 403)
+
   if (!DEEPL_API_KEY) return json({ error: 'deepl_not_configured' }, 500)
 
   const { texts } = await req.json().catch(() => ({}))

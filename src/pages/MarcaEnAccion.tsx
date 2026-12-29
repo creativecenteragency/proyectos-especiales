@@ -175,14 +175,16 @@ export default function MarcaEnAccion() {
                       ) : (
                         <span className="text-xs text-brand-gray">{t('marcaEnAccion.pendingConfig')}</span>
                       )}
-                      <button
-                        onClick={() => {
-                          if (confirm(t('marcaEnAccion.removeConfirm', { label: integration.label }))) deleteIntegration.mutate(integration.id)
-                        }}
-                        className="text-xs text-brand-gray hover:text-brand-red"
-                      >
-                        {t('marcaEnAccion.remove')}
-                      </button>
+                      {profile?.is_master && (
+                        <button
+                          onClick={() => {
+                            if (confirm(t('marcaEnAccion.removeConfirm', { label: integration.label }))) deleteIntegration.mutate(integration.id)
+                          }}
+                          className="text-xs text-brand-gray hover:text-brand-red"
+                        >
+                          {t('marcaEnAccion.remove')}
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -251,38 +253,40 @@ export default function MarcaEnAccion() {
             )}
           </div>
 
-          <form
-            onSubmit={(e: FormEvent) => {
-              e.preventDefault()
-              addIntegration.mutate()
-            }}
-            className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-brand-line"
-          >
-            <select
-              value={provider}
-              onChange={(e) => setProvider(e.target.value as IntegrationProvider)}
-              className="text-sm px-2 py-1.5 rounded-md border border-brand-line"
+          {profile?.is_master && (
+            <form
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault()
+                addIntegration.mutate()
+              }}
+              className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-brand-line"
             >
-              {(Object.entries(PROVIDER_LABEL_KEY) as [IntegrationProvider, string][]).map(([value, key]) => (
-                <option key={value} value={value}>{t(key)}</option>
-              ))}
-            </select>
-            <input
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              placeholder={t('marcaEnAccion.form.labelPlaceholder')}
-              className="text-sm px-3 py-1.5 rounded-md border border-brand-line flex-1 min-w-[160px]"
-            />
-            <input
-              value={accountRef}
-              onChange={(e) => setAccountRef(e.target.value)}
-              placeholder={t('marcaEnAccion.form.accountPlaceholder')}
-              className="text-sm px-3 py-1.5 rounded-md border border-brand-line flex-1 min-w-[200px]"
-            />
-            <button type="submit" className="text-sm font-semibold px-3 py-1.5 rounded-md bg-brand-orange text-white">
-              {t('marcaEnAccion.form.submit')}
-            </button>
-          </form>
+              <select
+                value={provider}
+                onChange={(e) => setProvider(e.target.value as IntegrationProvider)}
+                className="text-sm px-2 py-1.5 rounded-md border border-brand-line"
+              >
+                {(Object.entries(PROVIDER_LABEL_KEY) as [IntegrationProvider, string][]).map(([value, key]) => (
+                  <option key={value} value={value}>{t(key)}</option>
+                ))}
+              </select>
+              <input
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                placeholder={t('marcaEnAccion.form.labelPlaceholder')}
+                className="text-sm px-3 py-1.5 rounded-md border border-brand-line flex-1 min-w-[160px]"
+              />
+              <input
+                value={accountRef}
+                onChange={(e) => setAccountRef(e.target.value)}
+                placeholder={t('marcaEnAccion.form.accountPlaceholder')}
+                className="text-sm px-3 py-1.5 rounded-md border border-brand-line flex-1 min-w-[200px]"
+              />
+              <button type="submit" className="text-sm font-semibold px-3 py-1.5 rounded-md bg-brand-orange text-white">
+                {t('marcaEnAccion.form.submit')}
+              </button>
+            </form>
+          )}
         </section>
 
         <section className="bg-white border border-brand-line rounded-xl p-5">

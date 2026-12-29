@@ -239,7 +239,8 @@
     "assign": "+ Invitar / asignar",
     "assigning": "Asignando…",
     "invited": "Invitación enviada por email.",
-    "assigned": "Acceso asignado — ya tenía cuenta.",
+    "assigned": "Acceso asignado. Ya tenía la cuenta activada, así que no se envía correo: entra con su contraseña.",
+    "resend": "Reenviar invitación",
     "errorGeneric": "No se pudo asignar el acceso."
   },
   "clientLogoEditor": {

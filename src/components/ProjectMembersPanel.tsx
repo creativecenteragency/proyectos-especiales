@@ -52,10 +52,10 @@ export default function ProjectMembersPanel({ projectId }: { projectId: string }
   }
 
   const invite = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (target: { email: string; role: ProjectRole }) => {
       const { data, error } = await supabase.functions.invoke<{ ok: boolean; invited: boolean; error?: string }>(
         'invite-project-member',
-        { body: { email: email.trim(), project_id: projectId, role } },
+        { body: { email: target.email, project_id: projectId, role: target.role } },
       )
       if (error) throw error
       if (data && !data.ok) throw new Error(data.error ?? t('membersPanel.errorGeneric'))
@@ -129,6 +129,16 @@ export default function ProjectMembersPanel({ projectId }: { projectId: string }
             <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded-full bg-brand-cream text-brand-gray">
               {ROLE_LABEL[m.role]}
             </span>
+            {status && !status.confirmed && m.profiles?.email && (
+              <button
+                type="button"
+                disabled={invite.isPending}
+                onClick={() => invite.mutate({ email: m.profiles!.email!, role: m.role })}
+                className="text-xs font-semibold text-brand-orange hover:underline disabled:opacity-50"
+              >
+                {t('membersPanel.resend')}
+              </button>
+            )}
             <button
               onClick={() => {
                 const who = m.profiles?.email ?? t('membersPanel.removeConfirmFallback')
@@ -150,7 +160,7 @@ export default function ProjectMembersPanel({ projectId }: { projectId: string }
         onSubmit={(e: FormEvent) => {
           e.preventDefault()
           if (!email.trim()) return
-          invite.mutate()
+          invite.mutate({ email: email.trim(), role })
         }}
         className="flex flex-wrap items-center gap-2 pt-2 border-t border-brand-line"
       >

@@ -239,7 +239,8 @@
     "assign": "+ Convidar / atribuir",
     "assigning": "Atribuindo…",
     "invited": "Convite enviado por email.",
-    "assigned": "Acesso atribuído — já tinha conta.",
+    "assigned": "Acesso atribuído. A conta já estava ativada, por isso não enviamos e-mail: é só entrar com a senha.",
+    "resend": "Reenviar convite",
     "errorGeneric": "Não foi possível atribuir o acesso."
   },
   "clientLogoEditor": {
