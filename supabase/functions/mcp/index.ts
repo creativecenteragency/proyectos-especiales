@@ -18,6 +18,7 @@ import { createMcpHandler, McpServer } from 'npm:@modelcontextprotocol/server@^2
 import { pipeline } from 'npm:@supabase/middleware@^1.0.0'
 import { withOAuthProtectedResource, withSupabase } from 'npm:@supabase/server@^1.9.0'
 import { z } from 'npm:zod@^4.3.6'
+import { descargar, detectarTipo } from './archivos.ts'
 
 const SITE_URL = (Deno.env.get('SITE_URL') ?? 'https://creativecenteragency.github.io/proyectos-especiales').replace(/\/+$/, '')
 
@@ -82,7 +83,8 @@ Los bloques de código los revisa la persona en el borrador antes de publicar: d
 
 ## Archivos
 - Fotos, PDF y videos de hasta 50 MB se suben desde la web (panel "Archivos del proyecto"): la persona te pasa el id (botón "Copiar ID").
-- subir_imagen acepta imágenes chicas (hasta 4 MB) en base64; agregar_enlace guarda enlaces externos (YouTube, Vimeo, Drive, Instagram).
+- Si la persona adjunta una foto, un video (MP4 o WebM) o un PDF en el chat, subilo con subir_archivo pasando el adjunto en "archivo" (hasta 50 MB). No lo conviertas a base64.
+- subir_imagen es solo para imágenes chicas que generes vos en base64; agregar_enlace guarda enlaces externos (YouTube, Vimeo, Drive, Instagram).
 - Para usar un archivo en un bloque, poné su id en data.asset_id (o before_asset_id/after_asset_id/asset_ids/items[].asset_id).
 - Material que todavía no existe: dejá el bloque sin asset_id; el lector muestra un recuadro "Material de demostración" con el epígrafe.
 
@@ -91,7 +93,7 @@ Anotaciones con fecha del día a día de cada proyecto (solo las ve el Owner). P
 - Antes de armar el informe de un mes, llamá listar_novedades con anio, mes y solo_para_informe: true. Es la materia prima que la persona fue anotando.
 - Las que tienen va_al_informe en false son notas internas: no las pongas en ningún informe.
 - Cargá solo lo que la persona te contó; no completes cifras ni detalles por tu cuenta.
-- Archivos: asset_ids admite fotos, videos y PDF del proyecto. Vos solo podés subir imágenes chicas (subir_imagen); los videos y PDF los adjunta la persona desde la web. Para un video en YouTube, Vimeo o Drive usá "enlace".
+- Archivos: asset_ids admite fotos, videos y PDF del proyecto. Para una novedad con adjuntos: primero subir_archivo por cada uno y después cargar_novedad con esos ids en asset_ids. Si la subida falla, avisale a la persona y no digas que la foto quedó cargada. Para un video en YouTube, Vimeo o Drive usá "enlace".
 - En el informe, los adjuntos de una novedad se usan con los bloques image, gallery, video o pdf.
 
 ## Flujo recomendado
@@ -140,7 +142,7 @@ Deno.serve(
     async (req, { supabase }) => {
       // Un servidor nuevo por pedido: las Edge Functions no guardan estado.
       const handler = createMcpHandler(() => {
-        const server = new McpServer({ name: 'proyectos-especiales-informes', version: '0.2.0' })
+        const server = new McpServer({ name: 'proyectos-especiales-informes', version: '0.3.0' })
 
         async function proyectos() {
           const { data, error } = await supabase.from('projects').select('id, name, slug').order('name')
@@ -649,6 +651,51 @@ Deno.serve(
         )
 
         server.registerTool(
+          'subir_archivo',
+          {
+            description:
+              'Sube al proyecto una foto, un video (MP4 o WebM) o un PDF que la persona adjuntó en el chat, de hasta 50 MB. Devuelve el id para usar en asset_ids de una novedad o en los bloques de un informe.',
+            inputSchema: z.object({
+              proyecto: z.string(),
+              archivo: z
+                .object({
+                  download_url: z.string(),
+                  file_id: z.string(),
+                  mime_type: z.string().optional(),
+                  file_name: z.string().optional(),
+                })
+                .describe('El archivo adjunto en el chat.'),
+              alt_es: z.string().max(300).optional(),
+              alt_pt: z.string().max(300).optional(),
+            }),
+            // Le indica a ChatGPT que este campo recibe un adjunto y que tiene que pasar un enlace de descarga.
+            _meta: { 'openai/fileParams': ['archivo'] },
+          },
+          async ({ proyecto, archivo, alt_es, alt_pt }) => {
+            const p = await proyectoDe(proyecto)
+            const bytes = await descargar(archivo.download_url)
+            const tipo = detectarTipo(bytes)
+            if (!tipo) throw new Error('Ese formato no se puede mostrar en la web. Sirven JPG, PNG, WebP, GIF, AVIF, PDF, MP4 y WebM (las fotos HEIC y los videos MOV hay que convertirlos).')
+            const id = crypto.randomUUID()
+            const nombre = (archivo.file_name ?? `adjunto.${tipo.ext}`).slice(0, 120)
+            const base = slugificar(nombre.replace(/\.[a-z0-9]+$/i, '')) || 'adjunto'
+            const path = `${p.id}/${id}/${base}.${tipo.ext}`
+            const up = await supabase.storage.from('report-media').upload(path, bytes, { contentType: tipo.mime, upsert: false })
+            if (up.error) throw new Error(up.error.message)
+            const { data, error } = await supabase
+              .from('report_assets')
+              .insert({ id, project_id: p.id, kind: tipo.kind, storage_path: path, file_name: nombre, mime_type: tipo.mime, size_bytes: bytes.length, alt_es: alt_es ?? null, alt_pt: alt_pt ?? null })
+              .select('id, kind, file_name, size_bytes')
+              .single()
+            if (error) {
+              await supabase.storage.from('report-media').remove([path])
+              throw new Error(error.message)
+            }
+            return texto({ creado: data })
+          }
+        )
+
+        server.registerTool(
           'actualizar_archivo',
           {
             description: 'Cambia el texto alternativo (descripción para accesibilidad) de una imagen, en español y portugués.',
@@ -678,7 +725,7 @@ Deno.serve(
             .optional()
             .describe('Un número que cambió, ej. {nombre:"seguidores", antes:12400, despues:12950}. Solo cifras que la persona te dio.'),
           va_al_informe: z.boolean().optional().describe('false = nota interna. Por defecto true.'),
-          asset_ids: z.array(z.string().uuid()).max(20).optional().describe('Fotos, videos o PDF ya subidos al proyecto (subir_imagen o listar_archivos).'),
+          asset_ids: z.array(z.string().uuid()).max(20).optional().describe('Fotos, videos o PDF ya subidos al proyecto (subir_archivo o listar_archivos).'),
         }
 
         function filaNovedad(a: any): Record<string, unknown> {
