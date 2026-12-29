@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { money } from '../lib/taskHelpers'
+import ProposalDocument from '../components/ProposalDocument'
 import type { Axis, Client, Project, RoadmapItem } from '../types/database'
 
 export default function ProjectProposal() {
@@ -12,6 +13,7 @@ export default function ProjectProposal() {
   const { slug } = useParams<{ slug: string }>()
   const { profile, session } = useAuth()
   const queryClient = useQueryClient()
+  const [showSummary, setShowSummary] = useState(false)
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['project-proposal', slug],
@@ -82,12 +84,101 @@ export default function ProjectProposal() {
     onSuccess: invalidate,
   })
 
-  if (isLoading || !data) return <div className="min-h-screen flex items-center justify-center text-brand-gray">{t('common.loading')}</div>
+  // Documento HTML de la propuesta: pesa, así que se pide aparte y no se vuelve a bajar al cambiar de pestaña.
+  const projectId = data?.project.id
+  const documentQuery = useQuery({
+    queryKey: ['proposal-document', projectId],
+    enabled: !!projectId,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const { data: row, error: documentError } = await supabase
+        .from('project_proposals')
+        .select('html, file_name')
+        .eq('project_id', projectId!)
+        .maybeSingle()
+      if (documentError) throw documentError
+      return row as { html: string; file_name: string | null } | null
+    },
+  })
+
+  const saveDocument = useMutation({
+    mutationFn: async (file: File | null) => {
+      if (!projectId) return
+      if (!file) {
+        const { error } = await supabase.from('project_proposals').delete().eq('project_id', projectId)
+        if (error) throw error
+        return
+      }
+      if (file.size > 5 * 1024 * 1024) throw new Error(t('projectProposal.documentTooBig'))
+      const { error } = await supabase
+        .from('project_proposals')
+        .upsert({ project_id: projectId, html: await file.text(), file_name: file.name, updated_at: new Date().toISOString() })
+      if (error) throw error
+    },
+    onSuccess: () => {
+      setShowSummary(false)
+      queryClient.invalidateQueries({ queryKey: ['proposal-document', projectId] })
+    },
+    onError: (err: unknown) => alert(t('projectProposal.documentError', { error: err instanceof Error ? err.message : (err as { message?: string }).message })),
+  })
+
+  if (isLoading || !data || documentQuery.isLoading) return <div className="min-h-screen flex items-center justify-center text-brand-gray">{t('common.loading')}</div>
   if (error) return <div className="min-h-screen flex items-center justify-center text-brand-red">{t('projectProposal.loadError')}</div>
 
   const { project, axes, roadmap } = data
   const isMaster = !!profile?.is_master
   const brandColor = project.clients?.brand_color ?? '#f47a20'
+
+  const proposalDocument = documentQuery.data
+  const hasSummary = !!project.proposal_summary || !!project.proposal_objectives || roadmap.length > 0
+
+  const uploadButton = (label: string, className: string) => (
+    <label className={`cursor-pointer ${className}`}>
+      {saveDocument.isPending ? t('common.saving') : label}
+      <input
+        type="file"
+        accept=".html,.htm,text/html"
+        className="sr-only"
+        disabled={saveDocument.isPending}
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (file) saveDocument.mutate(file)
+        }}
+      />
+    </label>
+  )
+
+  if (proposalDocument && !showSummary) {
+    return (
+      <div className="h-[100dvh] flex flex-col bg-brand-carbon">
+        <header className="shrink-0 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-white border-b border-white/10">
+          <Link to={`/proyecto/${project.slug}`} className="text-xs text-white/60 hover:text-white">{t('projectProposal.backToProject')}</Link>
+          <h1 className="text-sm font-display font-semibold">{t('projectProposal.badge')}</h1>
+          <div className="ml-auto flex items-center gap-4 text-xs">
+            {(isMaster || hasSummary) && (
+              <button type="button" onClick={() => setShowSummary(true)} className="text-white/60 hover:text-white">
+                {t('projectProposal.viewSummary')}
+              </button>
+            )}
+            {isMaster && uploadButton(t('projectProposal.replaceDocument'), 'text-white/60 hover:text-white')}
+            {isMaster && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm(t('projectProposal.removeDocumentConfirm'))) saveDocument.mutate(null)
+                }}
+                className="text-white/60 hover:text-brand-red"
+              >
+                {t('projectProposal.removeDocument')}
+              </button>
+            )}
+          </div>
+        </header>
+        <ProposalDocument html={proposalDocument.html} title={t('projectProposal.badge')} />
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-brand-cream">
@@ -109,6 +200,17 @@ export default function ProjectProposal() {
       </header>
 
       <main className="max-w-4xl mx-auto px-6 py-8 space-y-6">
+        {(proposalDocument || isMaster) && (
+          <div className="flex flex-wrap items-center gap-3">
+            {proposalDocument && (
+              <button type="button" onClick={() => setShowSummary(false)} className="text-sm font-semibold px-3 py-1.5 rounded-md bg-brand-carbon text-white">
+                {t('projectProposal.viewDocument')}
+              </button>
+            )}
+            {!proposalDocument && uploadButton(t('projectProposal.uploadDocument'), 'text-sm font-semibold px-3 py-1.5 rounded-md bg-brand-orange text-white')}
+          </div>
+        )}
+
         <EditableSection
           title={t('projectProposal.ideaTitle')}
           value={project.proposal_summary}

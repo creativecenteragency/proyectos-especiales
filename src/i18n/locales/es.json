@@ -359,6 +359,14 @@
     }
   },
   "projectProposal": {
+    "viewSummary": "Ver resumen",
+    "viewDocument": "Ver documento completo",
+    "uploadDocument": "Subir documento HTML",
+    "replaceDocument": "Reemplazar",
+    "removeDocument": "Quitar",
+    "removeDocumentConfirm": "¿Quitar el documento de la propuesta?",
+    "documentTooBig": "El archivo supera los 5 MB.",
+    "documentError": "No se pudo guardar el documento: {{error}}",
     "backToProject": "← Volver al proyecto",
     "badge": "Propuesta original",
     "subtitle": "Lo aprobado al inicio — la guía de referencia del proyecto, aparte del día a día de la ejecución.",
