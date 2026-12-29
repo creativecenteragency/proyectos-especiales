@@ -24,6 +24,7 @@ const SITE_URL = (Deno.env.get('SITE_URL') ?? 'https://creativecenteragency.gith
 const LIBS_PERMITIDAS = ['chartjs@4.6.3']
 const TIPOS_CONOCIDOS = ['section', 'text', 'callout', 'image', 'gallery', 'compare', 'video', 'pdf', 'button', 'status', 'kpi', 'timeline', 'columns', 'separator', 'code']
 const ESTADOS_SECCION = ['planificado', 'en_ejecucion', 'finalizado', 'pausado']
+const CATEGORIAS_NOVEDAD = ['web', 'redes', 'pauta', 'contenido', 'creadores', 'reuniones', 'otros'] as const
 const MAX_BLOQUE_BYTES = 250_000
 const MAX_IMAGEN_BYTES = 4 * 1024 * 1024
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -85,6 +86,14 @@ Los bloques de código los revisa la persona en el borrador antes de publicar: d
 - Para usar un archivo en un bloque, poné su id en data.asset_id (o before_asset_id/after_asset_id/asset_ids/items[].asset_id).
 - Material que todavía no existe: dejá el bloque sin asset_id; el lector muestra un recuadro "Material de demostración" con el epígrafe.
 
+## Muro de novedades
+Anotaciones con fecha del día a día de cada proyecto (solo las ve el Owner). Para cargarlas usá cargar_novedad; para corregirlas, actualizar_novedad.
+- Antes de armar el informe de un mes, llamá listar_novedades con anio, mes y solo_para_informe: true. Es la materia prima que la persona fue anotando.
+- Las que tienen va_al_informe en false son notas internas: no las pongas en ningún informe.
+- Cargá solo lo que la persona te contó; no completes cifras ni detalles por tu cuenta.
+- Archivos: asset_ids admite fotos, videos y PDF del proyecto. Vos solo podés subir imágenes chicas (subir_imagen); los videos y PDF los adjunta la persona desde la web. Para un video en YouTube, Vimeo o Drive usá "enlace".
+- En el informe, los adjuntos de una novedad se usan con los bloques image, gallery, video o pdf.
+
 ## Flujo recomendado
 1. listar_proyectos y listar_informes para ver qué hay. 2. crear_informe (o ver_informe si ya existe). 3. guardar_bloques de a pocas secciones (hasta 40 bloques por llamada). 4. Pasale a la persona el enlace de vista previa de ver_informe para que lo revise. 5. Si ella lo pide, actualizar_informe con estado "en_revision". Nunca digas que publicaste: no podés.
 `.trim()
@@ -131,7 +140,7 @@ Deno.serve(
     async (req, { supabase }) => {
       // Un servidor nuevo por pedido: las Edge Functions no guardan estado.
       const handler = createMcpHandler(() => {
-        const server = new McpServer({ name: 'proyectos-especiales-informes', version: '0.1.0' })
+        const server = new McpServer({ name: 'proyectos-especiales-informes', version: '0.2.0' })
 
         async function proyectos() {
           const { data, error } = await supabase.from('projects').select('id, name, slug').order('name')
@@ -654,6 +663,126 @@ Deno.serve(
             if (error) throw new Error(error.message)
             if (!data?.length) throw new Error('No encontré ese archivo (o no tenés permiso).')
             return texto({ actualizado: id })
+          }
+        )
+
+        // ---------- Muro de novedades (la base solo se lo permite al Owner) ----------
+
+        const camposNovedad = {
+          fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('AAAA-MM-DD. Si se omite al cargar, es hoy (Argentina).'),
+          categoria: z.enum(CATEGORIAS_NOVEDAD).optional(),
+          detalle: z.string().max(5000).optional(),
+          enlace: z.string().max(2000).regex(/^https?:\/\//i).optional(),
+          metrica: z
+            .object({ nombre: z.string().max(80), antes: z.number().optional(), despues: z.number().optional() })
+            .optional()
+            .describe('Un número que cambió, ej. {nombre:"seguidores", antes:12400, despues:12950}. Solo cifras que la persona te dio.'),
+          va_al_informe: z.boolean().optional().describe('false = nota interna. Por defecto true.'),
+          asset_ids: z.array(z.string().uuid()).max(20).optional().describe('Fotos, videos o PDF ya subidos al proyecto (subir_imagen o listar_archivos).'),
+        }
+
+        function filaNovedad(a: any): Record<string, unknown> {
+          const fila: Record<string, unknown> = {}
+          if (a.titulo !== undefined) fila.title = a.titulo
+          if (a.fecha !== undefined) fila.entry_date = a.fecha
+          if (a.categoria !== undefined) fila.category = a.categoria
+          if (a.detalle !== undefined) fila.body = a.detalle || null
+          if (a.enlace !== undefined) fila.link_url = a.enlace
+          if (a.metrica !== undefined) {
+            fila.metric_label = a.metrica.nombre || null
+            fila.metric_before = a.metrica.antes ?? null
+            fila.metric_after = a.metrica.despues ?? null
+          }
+          if (a.va_al_informe !== undefined) fila.in_report = a.va_al_informe
+          if (a.asset_ids !== undefined) fila.asset_ids = a.asset_ids
+          return fila
+        }
+
+        async function revisarFotos(projectId: string, ids?: string[]) {
+          if (!ids?.length) return
+          const { data } = await supabase.from('report_assets').select('id').eq('project_id', projectId).in('id', ids)
+          const ok = new Set((data ?? []).map((a: any) => a.id))
+          const faltan = ids.filter((id) => !ok.has(id.toLowerCase()))
+          if (faltan.length) throw new Error(`Estos archivos no existen en el proyecto: ${faltan.join(', ')}. Revisá los ids con listar_archivos.`)
+        }
+
+        const resumirNovedad = (n: any) => ({
+          id: n.id,
+          fecha: n.entry_date,
+          categoria: n.category,
+          titulo: n.title,
+          detalle: n.body ?? undefined,
+          enlace: n.link_url ?? undefined,
+          metrica: n.metric_label || n.metric_before !== null || n.metric_after !== null ? { nombre: n.metric_label ?? undefined, antes: n.metric_before ?? undefined, despues: n.metric_after ?? undefined } : undefined,
+          va_al_informe: n.in_report,
+          asset_ids: n.asset_ids?.length ? n.asset_ids : undefined,
+        })
+
+        server.registerTool(
+          'cargar_novedad',
+          {
+            description:
+              'Anota una novedad en el muro del proyecto (cambios en la web, seguidores, pauta, contenido, creadores, reuniones…). El título es una frase corta. No inventes datos que la persona no dio.',
+            inputSchema: z.object({ proyecto: z.string(), titulo: z.string().min(1).max(200), ...camposNovedad }),
+          },
+          async (a) => {
+            const p = await proyectoDe(a.proyecto)
+            await revisarFotos(p.id, a.asset_ids)
+            const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date())
+            const { data, error } = await supabase
+              .from('news_entries')
+              .insert({ entry_date: hoy, ...filaNovedad(a), project_id: p.id })
+              .select('*')
+              .single()
+            if (error) throw new Error(error.message)
+            return texto({ cargada: resumirNovedad(data), ver_en: `${SITE_URL}/proyecto/${p.slug}/novedades` })
+          }
+        )
+
+        server.registerTool(
+          'listar_novedades',
+          {
+            description: 'Lista las novedades del muro de un proyecto, de la más nueva a la más vieja. Usala antes de armar el informe de un mes.',
+            inputSchema: z.object({
+              proyecto: z.string(),
+              anio: z.number().int().min(2020).max(2100).optional(),
+              mes: z.number().int().min(1).max(12).optional().describe('Requiere anio.'),
+              categoria: z.enum(CATEGORIAS_NOVEDAD).optional(),
+              solo_para_informe: z.boolean().optional(),
+            }),
+          },
+          async ({ proyecto, anio, mes, categoria, solo_para_informe }) => {
+            const p = await proyectoDe(proyecto)
+            let q = supabase.from('news_entries').select('*').eq('project_id', p.id).order('entry_date', { ascending: false }).order('created_at', { ascending: false }).limit(200)
+            if (mes && !anio) throw new Error('Para filtrar por mes indicá también el año.')
+            if (anio) {
+              const desde = new Date(Date.UTC(anio, mes ? mes - 1 : 0, 1))
+              const hasta = new Date(Date.UTC(anio, mes ? mes : 12, 1))
+              q = q.gte('entry_date', desde.toISOString().slice(0, 10)).lt('entry_date', hasta.toISOString().slice(0, 10))
+            }
+            if (categoria) q = q.eq('category', categoria)
+            if (solo_para_informe) q = q.eq('in_report', true)
+            const { data, error } = await q
+            if (error) throw new Error(error.message)
+            return texto({ novedades: (data ?? []).map(resumirNovedad) })
+          }
+        )
+
+        server.registerTool(
+          'actualizar_novedad',
+          {
+            description: 'Corrige una novedad ya cargada (id de listar_novedades). Solo cambia los campos que mandes; metrica y asset_ids se reemplazan completos. Para borrarla, la persona lo hace desde la web.',
+            inputSchema: z.object({ id: z.string().uuid(), titulo: z.string().min(1).max(200).optional(), ...camposNovedad }),
+          },
+          async (a) => {
+            const fila = filaNovedad(a)
+            if (!Object.keys(fila).length) throw new Error('No indicaste ningún campo para cambiar.')
+            const { data: actual } = await supabase.from('news_entries').select('project_id').eq('id', a.id).maybeSingle()
+            if (!actual) throw new Error('No encontré esa novedad (o no tenés permiso).')
+            await revisarFotos((actual as any).project_id, a.asset_ids)
+            const { data, error } = await supabase.from('news_entries').update(fila).eq('id', a.id).select('*').single()
+            if (error) throw new Error(error.message)
+            return texto({ actualizada: resumirNovedad(data) })
           }
         )
 

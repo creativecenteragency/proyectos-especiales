@@ -306,7 +306,7 @@ function CodeFrame({ content, ctx, blockKey }: { content: BlockContent; ctx: Blo
 // si el marco es más chico, se reduce entero a escala.
 const DRIVE_MIN_WIDTH = 320
 
-function EmbeddedVideo({ src, title, vertical, className }: { src: string; title: string; vertical: boolean; className: string }) {
+export function EmbeddedVideo({ src, title, vertical, className }: { src: string; title: string; vertical: boolean; className: string }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const minWidth = src.startsWith('https://drive.google.com/') ? DRIVE_MIN_WIDTH : 0

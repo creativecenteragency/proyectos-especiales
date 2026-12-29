@@ -14,6 +14,7 @@ import ReportsLibrary from './pages/ReportsLibrary'
 import ReportReader from './pages/ReportReader'
 import OAuthConsent from './pages/OAuthConsent'
 import SharedReport from './pages/SharedReport'
+import NewsWall from './pages/NewsWall'
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
@@ -81,6 +82,14 @@ export default function App() {
         element={
           <RequireAuth>
             <ReportReader />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/proyecto/:slug/novedades"
+        element={
+          <RequireAuth>
+            <NewsWall />
           </RequireAuth>
         }
       />

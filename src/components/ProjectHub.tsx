@@ -25,7 +25,16 @@ const SECTIONS = [
   },
 ] as const
 
-export default function ProjectHub({ slug, personName }: { slug: string; personName?: string | null }) {
+// Muro de novedades: por ahora solo para el Owner (la base también lo restringe).
+const ADMIN_SECTIONS = [
+  {
+    id: 'news',
+    path: 'novedades',
+    icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
+  },
+] as const
+
+export default function ProjectHub({ slug, personName, isAdmin }: { slug: string; personName?: string | null; isAdmin?: boolean }) {
   const { t } = useTranslation()
   const firstName = personName?.trim().split(/\s+/)[0]
   return (
@@ -34,11 +43,11 @@ export default function ProjectHub({ slug, personName }: { slug: string; personN
         {firstName ? t('projectHub.greetingName', { name: firstName }) : t('projectHub.greeting')}
       </h2>
       <nav aria-label={t('projectHub.label')} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {SECTIONS.map((section) => (
+        {[...SECTIONS, ...(isAdmin ? ADMIN_SECTIONS : [])].map((section) => (
           <Link
             key={section.id}
             to={`/proyecto/${slug}/${section.path}`}
-            className="group flex items-center gap-4 sm:gap-5 bg-white border border-brand-line rounded-2xl p-5 sm:p-8 sm:min-h-[150px] transition hover:border-brand-orange hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
+            className={`${section.id === 'news' ? 'sm:col-span-2 ' : ''}group flex items-center gap-4 sm:gap-5 bg-white border border-brand-line rounded-2xl p-5 sm:p-8 sm:min-h-[150px] transition hover:border-brand-orange hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange`}
           >
             <span className="shrink-0 h-14 w-14 rounded-xl bg-brand-orange/15 text-brand-orange flex items-center justify-center transition group-hover:bg-brand-orange group-hover:text-white">
               <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -699,7 +699,7 @@ export default function ProjectDetail({ view = 'inicio' }: { view?: 'inicio' | '
         )}
 
         {view === 'inicio' ? (
-          <ProjectHub slug={project.slug} personName={profile?.full_name} />
+          <ProjectHub slug={project.slug} personName={profile?.full_name} isAdmin={!!profile?.is_master} />
         ) : (
           <>
             <section>
